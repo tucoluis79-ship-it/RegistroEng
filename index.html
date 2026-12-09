@@ -1,0 +1,4343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Responsables de Turno - Absorción Copa y Ala</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #64748b;
+    --btn-bg: #ffffff;
+    --btn-text: #1e293b;
+    --btn-border: #cbd5e1;
+    --font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; font-family: var(--font-family); }
+  body { margin: 0; background: var(--bg); color: var(--text); font-size: 13px; }
+
+  .top-util {
+    background: #0f172a; color: #fff; padding: 7px 16px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12px;
+  }
+  .top-util-title { font-weight: 700; letter-spacing: 0.2px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .top-util-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  .cloud-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: #1e293b; color: #cbd5e1; border: 1px solid #334155; cursor: pointer;
+  }
+  .cloud-pill.ok { background: #14532d; color: #bbf7d0; border-color: #16a34a; }
+  .cloud-pill.syncing { background: #713f12; color: #fef08a; border-color: #eab308; }
+  .cloud-pill.err { background: #7f1d1d; color: #fecaca; border-color: #dc2626; }
+
+  .excel-mode-sel {
+    height: 28px; border-radius: 6px; border: 1px solid #475569;
+    background: #1e293b; color: #ffffff; font-size: 11px; font-weight: 600;
+    padding: 0 8px; cursor: pointer;
+  }
+
+  button {
+    cursor: pointer; border: none; border-radius: 6px; padding: 6px 11px;
+    font-weight: 600; font-size: 12px; transition: all 0.15s ease;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn-blue { background: #2563eb; color: #fff; }
+  .btn-blue:hover { background: #1d4ed8; }
+  .btn-green { background: #16a34a; color: #fff; }
+  .btn-green:hover { background: #15803d; }
+  .btn-orange { background: #ea580c; color: #fff; }
+  .btn-orange:hover { background: #c2410c; }
+  .btn-red { background: #dc2626; color: #fff; }
+  .btn-red:hover { background: #b91c1c; }
+  .btn-light {
+    background: var(--btn-bg); color: var(--btn-text); border: 1px solid var(--btn-border);
+  }
+  .btn-light:hover { filter: brightness(0.96); }
+  .btn-plus {
+    background: var(--btn-bg); color: var(--btn-text); border: 1px solid var(--btn-border);
+    padding: 0 9px; height: 32px; font-weight: 700; font-size: 14px; border-radius: 6px;
+  }
+  .btn-plus:hover { filter: brightness(0.95); }
+
+  .main-wrap { max-width: 1460px; margin: 12px auto; padding: 0 14px 24px 14px; }
+
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(15,23,42,0.05);
+  }
+
+  .resp-top-row {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 10px;
+  }
+  .resp-heading {
+    font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+    color: var(--text); display: flex; align-items: center; gap: 6px;
+  }
+
+  .resp-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .resp-pill {
+    background: #f8fafc; color: #334155; border: 1px solid #cbd5e1;
+    border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    user-select: none;
+  }
+  .resp-pill:hover { filter: brightness(0.96); }
+  .resp-pill.active {
+    outline: 2px solid #2563eb; outline-offset: 1px; font-weight: 800;
+  }
+  .resp-inline-edit {
+    height: 26px; border: 2px solid #2563eb; border-radius: 6px;
+    padding: 0 8px; font-size: 12px; font-weight: 700; color: #0f172a;
+    background: #ffffff; min-width: 150px;
+  }
+  .pill-count {
+    background: rgba(15, 23, 42, 0.14); color: inherit;
+    border-radius: 999px; padding: 1px 6px; font-size: 11px; font-weight: 700;
+  }
+
+  .active-bar {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+    padding: 8px 12px; display: flex; flex-wrap: wrap; justify-content: space-between;
+    align-items: center; gap: 10px; color: #334155;
+  }
+  .active-info { font-size: 12px; color: #334155; }
+  .active-info strong { color: #0f172a; }
+  .active-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .filter-bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .filter-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .filter-label { font-size: 12px; font-weight: 700; color: var(--text); }
+  .filter-input {
+    border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 10px;
+    font-size: 12px; width: 220px; color: #0f172a; background: #fff;
+  }
+  .filter-note { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+
+  .vertical-stack { display: flex; flex-direction: column; gap: 14px; }
+
+  .sec-card {
+    background: var(--card); border-radius: 10px; padding: 12px 14px;
+    box-shadow: 0 1px 4px rgba(15,23,42,0.06);
+  }
+  .sec-card.copa-card { border: 1.5px solid #86efac; }
+  .sec-card.ala-card { border: 1.5px solid #fdba74; }
+
+  .sec-header {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .sec-title-wrap { display: flex; flex-direction: column; gap: 2px; }
+  .sec-title {
+    font-size: 14px; font-weight: 800; color: var(--text);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dot-copa { width: 9px; height: 9px; border-radius: 50%; background: #16a34a; display: inline-block; }
+  .dot-ala { width: 9px; height: 9px; border-radius: 50%; background: #f97316; display: inline-block; }
+  .sec-sub { font-size: 11px; color: var(--muted); font-weight: 600; }
+
+  .fields-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 8px;
+  }
+  @media (max-width: 900px) { .fields-grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 600px) { .fields-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .f-group { display: flex; flex-direction: column; gap: 3px; }
+  .f-group label {
+    font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--muted);
+    letter-spacing: 0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .f-group input, .f-group select {
+    height: 32px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 7px;
+    font-size: 12px; font-weight: 600; color: #0f172a; background: #fff; width: 100%;
+  }
+  .f-group input:disabled {
+    background: #f1f5f9; color: #475569; cursor: not-allowed; border-color: #cbd5e1;
+  }
+  .f-group input:focus, .f-group select:focus {
+    outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+  }
+  .combo-plus { display: flex; gap: 4px; align-items: center; }
+
+  .estado-row {
+    display: grid; grid-template-columns: 1fr 1fr 1fr 1.6fr; gap: 8px; margin-bottom: 10px; align-items: end;
+  }
+  @media (max-width: 720px) { .estado-row { grid-template-columns: repeat(2, 1fr); } }
+
+  .recipe-strip {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+    padding: 5px 9px; font-size: 11px; color: #334155; display: flex; align-items: center;
+    justify-content: space-between; gap: 8px; height: 32px;
+  }
+  .mono { font-family: 'Consolas', 'Courier New', monospace; font-weight: 700; color: #0f172a; }
+
+  .samples-grid-head {
+    display: grid; grid-template-columns: 28px 1.25fr 1.25fr 84px 86px;
+    gap: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+    padding: 6px 8px; font-size: 10px; font-weight: 800; color: #475569;
+    text-transform: uppercase; align-items: center;
+  }
+  .base-sel-inline {
+    border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;
+    color: #0f172a; font-size: 10px; font-weight: 800; padding: 2px 4px;
+    width: 100%; cursor: pointer; text-transform: uppercase;
+  }
+  .center-col { text-align: center; }
+
+  .s-row {
+    display: grid; grid-template-columns: 28px 1.25fr 1.25fr 84px 86px;
+    gap: 8px; padding: 6px 8px; align-items: center; border-bottom: 1px solid #f1f5f9;
+  }
+  .s-row:last-child { border-bottom: none; }
+
+  .idx-badge {
+    width: 22px; height: 22px; border-radius: 5px; background: #0f172a; color: #fff;
+    font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  .s-input {
+    height: 31px; border-radius: 6px; padding: 0 8px; font-size: 12px; font-weight: 700;
+    text-align: center; width: 100%; color: #0f172a;
+  }
+  .s-input.in-base { background: #f0fdf4; border: 1px solid #86efac; }
+  .s-input.in-second { background: #fefce8; border: 1px solid #fde047; }
+  .s-input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.18); background: #fff; }
+
+  .pill-abs {
+    background: #fee2e2; color: #b91c1c; border-radius: 999px;
+    padding: 3px 8px; font-size: 11px; font-weight: 700; text-align: center;
+  }
+  .pill-pct {
+    background: #ede9fe; color: #5b21b6; border-radius: 999px;
+    padding: 3px 8px; font-size: 11px; font-weight: 700; text-align: center;
+  }
+
+  .sec-footer-bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 8px; padding: 8px 4px 10px 4px; border-bottom: 1px solid #e2e8f0; margin-bottom: 8px;
+  }
+  .prom-text { font-size: 12px; font-weight: 700; color: var(--text); }
+  .prom-g { color: #dc2626; font-weight: 800; }
+  .prom-p { color: #2563eb; font-weight: 800; }
+  .footer-btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+  .prod-menu-bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 8px; margin-bottom: 6px; padding: 6px 8px; background: #f8fafc;
+    border: 1px solid #e2e8f0; border-radius: 8px;
+  }
+  .prod-bar-left {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  }
+  .prod-inline-sel {
+    height: 28px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 7px;
+    font-size: 11px; font-weight: 700; color: #0f172a; background: #ffffff; cursor: pointer;
+  }
+  .btn-prod-hub {
+    background: #1e293b; color: #ffffff; border: 1px solid #0f172a;
+    border-radius: 7px; padding: 6px 12px; font-size: 12px; font-weight: 800;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-prod-hub:hover { background: #0f172a; }
+  .btn-prod-hub.open {
+    background: #2563eb; border-color: #1d4ed8; color: #ffffff;
+  }
+
+  .prod-hub-panel {
+    display: none; border: 1px solid #cbd5e1; border-radius: 8px;
+    padding: 9px; background: #f8fafc; margin-bottom: 6px;
+  }
+  .prod-hub-panel.open { display: block; }
+  .prod-hub-top {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 8px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0;
+  }
+  .folder-badge {
+    background: rgba(148, 163, 184, 0.28); color: inherit; border-radius: 999px;
+    padding: 1px 6px; font-size: 10px; font-weight: 800;
+  }
+
+  .folder-drawer {
+    display: none; border: 1px solid #cbd5e1; border-radius: 8px;
+    padding: 8px; background: #ffffff; margin-top: 8px;
+  }
+  .folder-drawer.open { display: block; }
+  .folder-drawer-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px; font-size: 12px; font-weight: 800; color: #0f172a;
+  }
+
+  .table-theme-bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 6px; margin-bottom: 6px; font-size: 11px; color: var(--muted);
+  }
+
+  .res-table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+  table.res-table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; }
+  table.res-table th {
+    padding: 5px 5px; font-weight: 800; border: 1px solid #cbd5e1; white-space: nowrap;
+    position: sticky; top: 0; z-index: 2;
+  }
+  table.res-table td {
+    padding: 5px 5px; font-weight: 700; border: 1px solid #e2e8f0; white-space: nowrap;
+    color: #0f172a; background: #ffffff;
+  }
+  .h-num { background: #f8fafc; color: #334155; }
+  .h-fecha { background: #4f81bd; color: #fff; }
+  .h-hr { background: #4f81bd; color: #fff; }
+  .h-tipo { background: #4f81bd; color: #fff; }
+  .h-base { background: #a9d08e; color: #0f172a; }
+  .h-cond { background: #e2e8f0; color: #0f172a; }
+  .h-grado { background: #f4b084; color: #0f172a; }
+  .h-second { background: #ffe699; color: #0f172a; }
+  .h-estado { background: #ffff00; color: #0f172a; }
+  .h-abs { background: #ff0000; color: #fff; }
+  .h-pct { background: #4c1d95; color: #fff; }
+  .h-del { background: #64748b; color: #fff; }
+
+  .empty-row td {
+    background: #ffffff !important; color: #64748b !important; font-weight: 500 !important;
+    padding: 12px 8px !important; font-style: italic;
+  }
+
+  .c-fecha-copa { background: #dcfce7 !important; color: #14532d !important; }
+  .c-fecha-ala { background: #ffedd5 !important; color: #7c2d12 !important; }
+  .c-hr-on { background: #22c55e !important; color: #052e16 !important; }
+  .c-hr-off { background: #f0fdf4 !important; color: #334155 !important; }
+  .c-hr-reproceso { background: #f59e0b !important; color: #0f172a !important; font-weight: 800 !important; }
+  .c-reproceso-row { background: #fef3c7 !important; color: #78350f !important; }
+  .c-tipo { background: #dbeafe !important; color: #1e3a8a !important; }
+  .c-base { background: #fef9c3 !important; color: #0f172a !important; }
+  .c-cond { background: #f1f5f9 !important; color: #0f172a !important; }
+  .c-grado { background: #365f2b !important; color: #ffffff !important; }
+  .c-second { background: #fef9c3 !important; color: #0f172a !important; }
+  .c-estado { background: #fef08a !important; color: #0f172a !important; }
+  .c-abs { background: #fee2e2 !important; color: #b91c1c !important; }
+  .c-pct { background: #ede9fe !important; color: #5b21b6 !important; }
+
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+    z-index: 300; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-card {
+    background: #ffffff; color: #0f172a; border-radius: 10px; max-width: 840px; width: 100%;
+    max-height: 90vh; overflow-y: auto; padding: 16px; box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 12px;
+  }
+  .modal-head h3 { margin: 0; font-size: 15px; color: #0f172a; }
+  .m-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 10px; }
+  @media (max-width: 680px) { .m-grid { grid-template-columns: 1fr; } }
+  .m-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  .m-table th, .m-table td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; }
+  .m-table th { background: #f1f5f9; }
+
+  .design-box {
+    background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+    padding: 11px; margin-bottom: 12px; color: #0f172a;
+  }
+  .design-box-title {
+    font-size: 11px; font-weight: 800; text-transform: uppercase; color: #0f172a;
+    margin-bottom: 8px; letter-spacing: 0.3px;
+  }
+  .color-slot {
+    background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px;
+  }
+  .color-slot-top {
+    display: flex; align-items: center; gap: 6px; margin-top: 4px;
+  }
+  .color-picker-native {
+    width: 38px; height: 32px; padding: 1px; border: 1px solid #94a3b8;
+    border-radius: 6px; cursor: pointer; background: #fff; flex-shrink: 0;
+  }
+  .hex-mini-input {
+    height: 32px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 7px;
+    font-size: 12px; font-weight: 700; font-family: 'Consolas', monospace;
+    color: #0f172a; background: #fff; width: 100%;
+  }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .color-chip {
+    width: 22px; height: 22px; border-radius: 5px; border: 1.5px solid rgba(15,23,42,0.3);
+    padding: 0; cursor: pointer;
+  }
+  .color-chip:hover { transform: scale(1.12); border-color: #0f172a; }
+  .swatch-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .swatch-btn {
+    border: 1px solid #94a3b8; border-radius: 6px; padding: 5px 10px; font-size: 11px;
+    font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+    background: #ffffff; color: #0f172a;
+  }
+  .swatch-btn:hover { background: #f1f5f9; }
+  .swatch-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(15,23,42,0.35); display: inline-block; }
+  .save-toast {
+    font-size: 12px; font-weight: 700; color: #15803d; margin-left: 6px;
+  }
+  .lock-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-top: 8px;
+  }
+  .lock-item { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: #0f172a; }
+  .pass-inline-row {
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+  }
+  .pass-inline-row input {
+    height: 32px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px;
+    font-size: 12px; font-weight: 600; color: #0f172a; background: #fff; flex: 1; min-width: 160px;
+  }
+</style>
+</head>
+<body>
+
+<div class="top-util">
+  <div class="top-util-title">
+    <span>🧪 Control Diario de Absorción Copa y Ala — Turnos & Recetas WEN</span>
+    <span class="cloud-pill" id="cloudStatusBadge" onclick="openCloudModal()" title="Configurar sincronización y autoguardado en la nube con Supabase">☁️ Solo local (clic para nube)</span>
+  </div>
+  <div class="top-util-actions">
+    <button class="btn-light" onclick="openCloudModal()">☁️ Autoguardado Nube</button>
+    <button class="btn-light" onclick="openDesignModal()">🎨 Diseño y Colores</button>
+    <button class="btn-light" onclick="guardedAction('bells', () => openBellModal())">🎩 Campanas</button>
+    <button class="btn-light" onclick="guardedAction('recipes', () => openRecipeModal())">📋 Recetas (0,1 - 9,5)</button>
+    <button class="btn-blue" onclick="downloadJsonBackup()">💾 Respaldo (.JSON)</button>
+    <select id="excelHeaderMode" class="excel-mode-sel" title="Elige si incluir encabezados o solo datos">
+      <option value="with_headers">Con encabezados (hoja nueva)</option>
+      <option value="data_only">Solo datos (sin títulos/cabeceras)</option>
+    </select>
+    <button class="btn-green" onclick="exportExcelWorkbook()">📗 Excel (.XLSX)</button>
+    <button class="btn-light" onclick="guardedAction('restore', () => document.getElementById('jsonRestore').click())">📂 Restaurar</button>
+    <input type="file" id="jsonRestore" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none" onchange="restoreBackup(event)">
+  </div>
+</div>
+
+<div class="main-wrap">
+  <div class="panel">
+    <div class="resp-top-row">
+      <div class="resp-heading">👷 RESPONSABLES DE TURNO</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button class="btn-green" type="button" onclick="syncAndUpdateAll()" title="Recalcula contadores, limpia errores y actualiza datos para simulador, respaldo y Excel">🔄 Actualizar</button>
+        <button class="btn-blue" type="button" onclick="addResponsible()">+ Agregar Responsable</button>
+      </div>
+    </div>
+
+    <div class="resp-pills" id="respPillsContainer"></div>
+
+    <div class="active-bar">
+      <div class="active-info" id="activeBannerText"></div>
+      <div class="active-actions">
+        <button class="btn-light" type="button" onclick="changePasswordWithOld()">🔑 Cambiar Clave</button>
+        <button class="btn-orange" type="button" onclick="resetPasswordDirect()">🔓 Restablecer Clave</button>
+        <button class="btn-light" type="button" onclick="renameResponsible()">✏️ Cambiar Nombre</button>
+        <button class="btn-red" type="button" onclick="removeResponsible()">🗑️ Quitar Responsable</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="padding: 9px 14px;">
+    <div class="filter-bar">
+      <div class="filter-left">
+        <span class="filter-label">🔍 Filtrar registros del responsable:</span>
+        <input type="text" class="filter-input" id="filterInput"
+               placeholder="Buscar por HR, Pedido o Fecha (ej. 83975 / 7-dic)"
+               oninput="renderResultsTables()">
+        <button class="btn-light" onclick="clearFilter()">Limpiar filtro</button>
+      </div>
+      <div class="filter-note">💡 Doble o triple clic en un responsable para desbloquear y corregir su nombre · Flechas ↑ ↓ navegan entre campos manuales, grados, producto y muestras.</div>
+    </div>
+  </div>
+
+  <div class="vertical-stack">
+    <!-- COPA -->
+    <div class="sec-card copa-card">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <div class="sec-title"><span class="dot-copa"></span> ABSORCIÓN COPA</div>
+          <div class="sec-sub" id="copa_counts_sub">0 lotes · 0 muestras</div>
+        </div>
+        <button class="btn-light" onclick="copyHeader('copa', 'ala')">📋 Copiar cabecera a Ala</button>
+      </div>
+
+      <div class="fields-grid">
+        <div class="f-group">
+          <label>FECHA (DD-MMM)</label>
+          <div class="combo-plus">
+            <input type="text" id="copa_fecha" placeholder="7-dic" disabled onchange="renderResultsTables()">
+            <button type="button" class="btn-plus" id="copa_fecha_lock_btn" onclick="toggleDateLock('copa')" title="Desbloquear o bloquear edición de fecha">🔒</button>
+          </div>
+        </div>
+        <div class="f-group">
+          <label>HR (HOJA DE RUTA)</label>
+          <input type="text" id="copa_hr" placeholder="ej. 83975" onkeydown="formFieldNav(event, 'copa', 'hr')">
+        </div>
+        <div class="f-group">
+          <label>PEDIDO (MANUAL)</label>
+          <input type="text" id="copa_pedido" placeholder="ej. PED-1045" onkeydown="formFieldNav(event, 'copa', 'pedido')">
+        </div>
+        <div class="f-group">
+          <label>TIPO DE CAMPANA</label>
+          <div class="combo-plus">
+            <select id="copa_tipo" onchange="onBellChange('copa')" onkeydown="formFieldNav(event, 'copa', 'tipo')"></select>
+            <button class="btn-plus" onclick="guardedAction('bells', () => openBellModal('copa'))" title="Agregar tipo de campana">+</button>
+          </div>
+        </div>
+        <div class="f-group">
+          <label>GRADO DE GOMA (0 - 9)</label>
+          <div class="combo-plus">
+            <select id="copa_grado" onchange="onGradeChange('copa')" onkeydown="formFieldNav(event, 'copa', 'grado')"></select>
+            <button class="btn-plus" onclick="guardedAction('recipes', () => openRecipeModal())" title="Ver tabla de grados y recetas">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="estado-row">
+        <div class="f-group">
+          <label>PESO CAMPANA</label>
+          <div class="combo-plus">
+            <select id="copa_peso_sel" onchange="onPesoChange('copa')" onkeydown="formFieldNav(event, 'copa', 'peso')"></select>
+            <button type="button" class="btn-plus" onclick="cyclePeso('copa')" title="Cambiar peso campana">⚖</button>
+          </div>
+        </div>
+        <div class="f-group">
+          <label>PARTIDAS</label>
+          <div class="combo-plus">
+            <select id="copa_part_sel" onchange="onPartChange('copa')" onkeydown="formFieldNav(event, 'copa', 'part')"></select>
+            <button type="button" class="btn-plus" onclick="cyclePart('copa')" title="Cambiar partida">📦</button>
+          </div>
+        </div>
+        <div class="f-group">
+          <label>ESTADO</label>
+          <select id="copa_estado" onchange="syncEstado('copa')" onkeydown="formFieldNav(event, 'copa', 'estado')">
+            <option value="H">H (Húmedo)</option>
+            <option value="S">S (Seco)</option>
+          </select>
+        </div>
+        <div class="f-group">
+          <label>RECETA WEN</label>
+          <div class="recipe-strip" id="copa_recipe_strip"></div>
+        </div>
+      </div>
+
+      <div class="samples-grid-head">
+        <div class="center-col">#</div>
+        <div class="center-col">
+          <select class="base-sel-inline" id="copa_base_mode" onchange="onBaseModeChange('copa')" title="Estado inicial antes de engomar copa">
+            <option value="P. SIN GOMA (G)">P. SIN GOMA (G)</option>
+            <option value="P. CON GOMA ALA (G)">P. CON GOMA ALA (G)</option>
+            <option value="P. CON GOMA COPA (G)">P. CON GOMA COPA (G)</option>
+            <option value="P. CON GOMA (G)">P. CON GOMA (G)</option>
+          </select>
+        </div>
+        <div class="center-col">P. ENGO (G)</div>
+        <div class="center-col">ABSORCIÓN (G)</div>
+        <div class="center-col">% ABSORCIÓN</div>
+      </div>
+
+      <div id="copa_samples_list"></div>
+
+      <div class="sec-footer-bar">
+        <div class="prom-text" id="copa_prom_bar">Muestras: <span id="copa_m_cnt">0/4</span> · Prom: <span class="prom-g" id="copa_p_g">0 g</span> (<span class="prom-p" id="copa_p_pct">0.00%</span>)</div>
+        <div class="footer-btns">
+          <button class="btn-light" onclick="clearFormSamples('copa')">Limpiar</button>
+          <button class="btn-green" onclick="saveBatch('copa')">✓ Guardar Copa</button>
+        </div>
+      </div>
+
+      <div class="table-theme-bar">
+        <span>Peso Campana: <strong id="copa_lbl_peso">220</strong> · Partidas: <strong id="copa_lbl_part">182</strong></span>
+      </div>
+
+      <div class="prod-menu-bar">
+        <div class="prod-bar-left">
+          <button type="button" class="btn-prod-hub" id="copa_prod_btn" onclick="toggleProdHub('copa')">
+            📁 Producción <span class="folder-badge" id="copa_prod_badge">0 lotes · 0</span>
+          </button>
+          <select class="prod-inline-sel" id="copa_bar_year" onchange="onBarYearChange('copa')" title="Seleccionar año"></select>
+          <select class="prod-inline-sel" id="copa_bar_month" onchange="onBarMonthChange('copa')" title="Seleccionar mes / carpeta"></select>
+          <select class="prod-inline-sel" id="copa_bar_date" onchange="onBarDateChange('copa')" title="Seleccionar fecha"></select>
+        </div>
+        <span style="font-size:11px;color:#64748b;" id="copa_prod_summary">Año: 2026 · Mes: Diciembre · Fecha: Todas</span>
+      </div>
+
+      <div class="prod-hub-panel" id="copa_prod_panel">
+        <div class="prod-hub-top">
+          <span style="font-size:11px;font-weight:700;color:#334155;" id="copa_panel_status">Carpeta principal de Producción</span>
+          <button type="button" class="btn-light" onclick="createFolder('copa')">📁 + Nuevo Mes / Carpeta</button>
+        </div>
+
+        <div class="folder-drawer open" id="copa_folder_drawer">
+          <div class="folder-drawer-head">
+            <span id="copa_open_folder_title">📂 ABSORCIÓN COPA — Historial</span>
+            <button type="button" class="btn-light" style="padding:3px 8px;font-size:11px;" onclick="closeFolderDrawer('copa')">▲ Ocultar historial</button>
+          </div>
+          <div class="res-table-wrap" id="copa_tbl_wrap">
+            <table class="res-table">
+              <thead>
+                <tr>
+                  <th class="h-num">#</th>
+                  <th class="h-fecha">FECHA</th>
+                  <th class="h-hr">HR</th>
+                  <th class="h-tipo">PEDIDO</th>
+                  <th class="h-tipo">TIPO</th>
+                  <th class="h-tipo">PESO</th>
+                  <th class="h-tipo">PARTIDAS</th>
+                  <th class="h-base" id="copa_tbl_base_col">P.SIN GOMA</th>
+                  <th class="h-cond">CONDICIÓN</th>
+                  <th class="h-grado">GRADO</th>
+                  <th class="h-second">P. ENGO</th>
+                  <th class="h-estado">ESTADO</th>
+                  <th class="h-abs">ABSORCION</th>
+                  <th class="h-pct">% ABS</th>
+                  <th class="h-del">BORRAR</th>
+                </tr>
+              </thead>
+              <tbody id="copa_res_tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ALA -->
+    <div class="sec-card ala-card">
+      <div class="sec-header">
+        <div class="sec-title-wrap">
+          <div class="sec-title"><span class="dot-ala"></span> ABSORCIÓN ALA</div>
+          <div class="sec-sub" id="ala_counts_sub">0 lotes · 0 muestras</div>
+        </div>
+        <button class="btn-light" onclick="copyHeader('ala', 'copa')">📋 Copiar cabecera a Copa</button>
+      </div>
+
+      <div class="fields-grid">
+        <div class="f-group">
+          <label>FECHA (DD-MMM)</label>
+          <div class="combo-plus">
+            <input type="text" id="ala_fecha" placeholder="7-dic" disabled onchange="renderResultsTables()">
+            <button type="button" class="btn-plus" id="ala_fecha_lock_btn" onclick="toggleDateLock('ala')" title="Desbloquear o bloquear edición de fecha">🔒</button>
+          </div>
+        </div>
+        <div class="f-group">
+          <label>HR (HOJA DE RUTA)</label>
+          <input type="text" id="ala_hr" placeholder="ej. 84492" onkeydown="formFieldNav(event, 'ala', 'hr')">
+        </div>
+        <div class="f-group">
+          <label>PEDIDO (MANUAL)</label>
+          <input type="text" id="ala_pedido" placeholder="ej. PED-1045" onkeydown="formFieldNav(event, 'ala', 'pedido')">
+        </div>
+        <div class="f-group">
+          <label>TIPO DE CAMPANA</label>
+          <div class="combo-plus">
+            <select id="ala_tipo" onchange="onBellChange('ala')" onkeydown="formFieldNav(event, 'ala', 'tipo')"></select>
+            <button class="btn-plus" onclick="guardedAction('bells', () => openBellModal('ala'))" title="Agregar tipo de campana">+</button>
+          </div>
+        </div>
+        <div class="f-group">
+          <label>GRADO DE GOMA (0 - 9)</label>
+          <div class="combo-plus">
+            <select id="ala_grado" onchange="onGradeChange('ala')" onkeydown="formFieldNav(event, 'ala', 'grado')"></select>
+            <button class="btn-plus" onclick="guardedAction('recipes', () => openRecipeModal())" title="Ver tabla de grados y recetas">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="estado-row">
+        <div class="f-group">
+          <label>PESO CAMPANA</label>
+          <div class="combo-plus">
+            <select id="ala_peso_sel" onchange="onPesoChange('ala')" onkeydown="formFieldNav(event, 'ala', 'peso')"></select>
+            <button type="button" class="btn-plus" onclick="cyclePeso('ala')" title="Cambiar peso campana">⚖</button>
+          </div>
+        </div>
+        <div class="f-group">
+          <label>PARTIDAS</label>
+          <div class="combo-plus">
+            <select id="ala_part_sel" onchange="onPartChange('ala')" onkeydown="formFieldNav(event, 'ala', 'part')"></select>
+            <button type="button" class="btn-plus" onclick="cyclePart('ala')" title="Cambiar partida">📦</button>
+          </div>
+        </div>
+        <div class="f-group">
+          <label>ESTADO</label>
+          <select id="ala_estado" onchange="syncEstado('ala')" onkeydown="formFieldNav(event, 'ala', 'estado')">
+            <option value="H">H (Húmedo)</option>
+            <option value="S">S (Seco)</option>
+          </select>
+        </div>
+        <div class="f-group">
+          <label>RECETA WEN</label>
+          <div class="recipe-strip" id="ala_recipe_strip"></div>
+        </div>
+      </div>
+
+      <div class="samples-grid-head">
+        <div class="center-col">#</div>
+        <div class="center-col">
+          <select class="base-sel-inline" id="ala_base_mode" onchange="onBaseModeChange('ala')" title="Estado inicial antes de engomar ala">
+            <option value="P. SIN GOMA (G)">P. SIN GOMA (G)</option>
+            <option value="P. CON GOMA ALA (G)">P. CON GOMA ALA (G)</option>
+            <option value="P. CON GOMA COPA (G)">P. CON GOMA COPA (G)</option>
+            <option value="P. CON GOMA (G)">P. CON GOMA (G)</option>
+          </select>
+        </div>
+        <div class="center-col">P. REF (G)</div>
+        <div class="center-col">ABSORCIÓN (G)</div>
+        <div class="center-col">% ABSORCIÓN</div>
+      </div>
+
+      <div id="ala_samples_list"></div>
+
+      <div class="sec-footer-bar">
+        <div class="prom-text" id="ala_prom_bar">Muestras: <span id="ala_m_cnt">0/4</span> · Prom: <span class="prom-g" id="ala_p_g">0 g</span> (<span class="prom-p" id="ala_p_pct">0.00%</span>)</div>
+        <div class="footer-btns">
+          <button class="btn-light" onclick="clearFormSamples('ala')">Limpiar</button>
+          <button class="btn-orange" onclick="saveBatch('ala')">✓ Guardar Ala</button>
+        </div>
+      </div>
+
+      <div class="table-theme-bar">
+        <span>Peso Campana: <strong id="ala_lbl_peso">135</strong> · Partidas: <strong id="ala_lbl_part">296</strong></span>
+      </div>
+
+      <div class="prod-menu-bar">
+        <div class="prod-bar-left">
+          <button type="button" class="btn-prod-hub" id="ala_prod_btn" onclick="toggleProdHub('ala')">
+            📁 Producción <span class="folder-badge" id="ala_prod_badge">0 lotes · 0</span>
+          </button>
+          <select class="prod-inline-sel" id="ala_bar_year" onchange="onBarYearChange('ala')" title="Seleccionar año"></select>
+          <select class="prod-inline-sel" id="ala_bar_month" onchange="onBarMonthChange('ala')" title="Seleccionar mes / carpeta"></select>
+          <select class="prod-inline-sel" id="ala_bar_date" onchange="onBarDateChange('ala')" title="Seleccionar fecha"></select>
+        </div>
+        <span style="font-size:11px;color:#64748b;" id="ala_prod_summary">Año: 2026 · Mes: Diciembre · Fecha: Todas</span>
+      </div>
+
+      <div class="prod-hub-panel" id="ala_prod_panel">
+        <div class="prod-hub-top">
+          <span style="font-size:11px;font-weight:700;color:#334155;" id="ala_panel_status">Carpeta principal de Producción</span>
+          <button type="button" class="btn-light" onclick="createFolder('ala')">📁 + Nuevo Mes / Carpeta</button>
+        </div>
+
+        <div class="folder-drawer open" id="ala_folder_drawer">
+          <div class="folder-drawer-head">
+            <span id="ala_open_folder_title">📂 ABSORCIÓN ALA — Historial</span>
+            <button type="button" class="btn-light" style="padding:3px 8px;font-size:11px;" onclick="closeFolderDrawer('ala')">▲ Ocultar historial</button>
+          </div>
+          <div class="res-table-wrap" id="ala_tbl_wrap">
+            <table class="res-table">
+              <thead>
+                <tr>
+                  <th class="h-num">#</th>
+                  <th class="h-fecha">FECHA</th>
+                  <th class="h-hr">HR</th>
+                  <th class="h-tipo">PEDIDO</th>
+                  <th class="h-tipo">TIPO</th>
+                  <th class="h-tipo">PESO</th>
+                  <th class="h-tipo">PARTIDAS</th>
+                  <th class="h-base" id="ala_tbl_base_col">P.SIN GOMA</th>
+                  <th class="h-cond">CONDICIÓN</th>
+                  <th class="h-grado">GRADO</th>
+                  <th class="h-second">P. REF</th>
+                  <th class="h-estado">ESTADO</th>
+                  <th class="h-abs">ABSORCION</th>
+                  <th class="h-pct">% ABS</th>
+                  <th class="h-del">BORRAR</th>
+                </tr>
+              </thead>
+              <tbody id="ala_res_tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NUBE SUPABASE -->
+<div class="modal-bg" id="cloudModal">
+  <div class="modal-card" style="max-width: 600px;">
+    <div class="modal-head">
+      <h3>☁️ Autoguardado y Sincronización en la Nube (Supabase)</h3>
+      <button class="btn-light" onclick="closeModal('cloudModal')">✕</button>
+    </div>
+
+    <div class="design-box">
+      <div class="design-box-title">Autoguardado Automático en la Nube</div>
+      <div class="m-grid" style="grid-template-columns: 1fr;">
+        <label class="lock-item" style="margin-bottom:4px;">
+          <input type="checkbox" id="sb_autosave" checked onchange="toggleAutoSaveCloud(this.checked)">
+          Guardar automáticamente en la nube cada vez que haya cambios
+        </label>
+        <div class="f-group">
+          <label>PROJECT URL (SUPABASE_URL)</label>
+          <input type="text" id="sb_url" placeholder="https://xxxxxxxxxxxx.supabase.co">
+        </div>
+        <div class="f-group">
+          <label>ANON PUBLIC KEY (SUPABASE_ANON_KEY)</label>
+          <input type="text" id="sb_key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+        </div>
+        <div class="f-group">
+          <label>ESPACIO / SALA SINCRONIZADA (ROOM ID)</label>
+          <input type="text" id="sb_room" placeholder="turno_principal (usa otro nombre para pruebas)">
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
+        <button type="button" class="btn-green" onclick="saveCloudConfig()">✓ Conectar y Activar Autoguardado</button>
+        <button type="button" class="btn-blue" onclick="forcePullFromCloud()">⬇️ Traer de la nube ahora</button>
+        <button type="button" class="btn-orange" onclick="forcePushToCloud()">⬆️ Guardar en la nube ahora</button>
+        <button type="button" class="btn-light" onclick="disconnectCloud()">Desconectar</button>
+      </div>
+      <div style="margin-top:8px;font-size:11px;color:#475569;" id="cloudModalInfo">
+        Con autoguardado activo, cada registro o cambio se sube solo a tu sala de Supabase.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DISEÑO, COLORES Y CONTRASEÑA -->
+<div class="modal-bg" id="designModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>🎨 Diseño Personalizado: Estándar Claro / Oscuro, Colores Vivos y Bloqueo</h3>
+      <button class="btn-light" onclick="closeModal('designModal')">✕</button>
+    </div>
+
+    <div class="design-box">
+      <div class="design-box-title">1. Estilos Estándar y Rápidos (1 Clic)</div>
+      <div class="swatch-row">
+        <button type="button" class="swatch-btn" onclick="applyPresetTheme('#f1f5f9','#ffffff','#0f172a','#ffffff','#1e293b')"><span class="swatch-dot" style="background:#f8fafc"></span>☀️ Estándar Claro</button>
+        <button type="button" class="swatch-btn" onclick="applyPresetTheme('#0f172a','#1e293b','#f8fafc','#334155','#f8fafc')"><span class="swatch-dot" style="background:#0f172a"></span>🌙 Estándar Oscuro</button>
+        <button type="button" class="swatch-btn" onclick="applyPresetTheme('#e0f2fe','#f8fafc','#0c4a6e','#bae6fd','#0c4a6e')"><span class="swatch-dot" style="background:#0284c7"></span>Azul Cielo</button>
+        <button type="button" class="swatch-btn" onclick="applyPresetTheme('#dcfce7','#ffffff','#14532d','#bbf7d0','#14532d')"><span class="swatch-dot" style="background:#16a34a"></span>Verde Fresco</button>
+        <button type="button" class="swatch-btn" onclick="applyPresetTheme('#fef9c3','#fffef5','#422006','#fef08a','#422006')"><span class="swatch-dot" style="background:#eab308"></span>Amarillo Cálido</button>
+        <button type="button" class="swatch-btn" onclick="applyPresetTheme('#ffedd5','#fffaf5','#7c2d12','#fed7aa','#7c2d12')"><span class="swatch-dot" style="background:#ea580c"></span>Naranja Vivo</button>
+        <button type="button" class="swatch-btn" onclick="applyPresetTheme('#fce7f3','#ffffff','#831843','#fbcfe8','#831843')"><span class="swatch-dot" style="background:#db2777"></span>Rosa Vivo</button>
+        <button type="button" class="swatch-btn" onclick="applyPresetTheme('#ede9fe','#ffffff','#3b0764','#ddd6fe','#3b0764')"><span class="swatch-dot" style="background:#7c3aed"></span>Morado Vivo</button>
+      </div>
+    </div>
+
+    <div class="design-box">
+      <div class="design-box-title">2. Colores Personalizados Vivos (Selector Visual + Colores Vivos Directos)</div>
+      <div class="m-grid">
+        <div class="color-slot">
+          <div class="f-group"><label>FONDO GENERAL</label></div>
+          <div class="color-slot-top">
+            <input type="color" class="color-picker-native" id="picker_bg" value="#f1f5f9" oninput="syncFromPicker('d_bg','picker_bg')">
+            <input type="text" class="hex-mini-input" id="d_bg" value="#f1f5f9" oninput="syncFromHex('d_bg','picker_bg')">
+          </div>
+          <div class="chip-row" id="chips_bg"></div>
+        </div>
+
+        <div class="color-slot">
+          <div class="f-group"><label>FONDO TARJETAS</label></div>
+          <div class="color-slot-top">
+            <input type="color" class="color-picker-native" id="picker_card" value="#ffffff" oninput="syncFromPicker('d_card','picker_card')">
+            <input type="text" class="hex-mini-input" id="d_card" value="#ffffff" oninput="syncFromHex('d_card','picker_card')">
+          </div>
+          <div class="chip-row" id="chips_card"></div>
+        </div>
+
+        <div class="color-slot">
+          <div class="f-group"><label>COLOR DE LETRAS</label></div>
+          <div class="color-slot-top">
+            <input type="color" class="color-picker-native" id="picker_text" value="#0f172a" oninput="syncFromPicker('d_text','picker_text')">
+            <input type="text" class="hex-mini-input" id="d_text" value="#0f172a" oninput="syncFromHex('d_text','picker_text')">
+          </div>
+          <div class="chip-row" id="chips_text"></div>
+        </div>
+
+        <div class="color-slot">
+          <div class="f-group"><label>COLOR DE BOTONES</label></div>
+          <div class="color-slot-top">
+            <input type="color" class="color-picker-native" id="picker_btn_bg" value="#ffffff" oninput="syncFromPicker('d_btn_bg','picker_btn_bg')">
+            <input type="text" class="hex-mini-input" id="d_btn_bg" value="#ffffff" oninput="syncFromHex('d_btn_bg','picker_btn_bg')">
+          </div>
+          <div class="chip-row" id="chips_btn"></div>
+        </div>
+      </div>
+
+      <div class="m-grid" style="margin-bottom:0;">
+        <div class="color-slot">
+          <div class="f-group"><label>LETRA DE BOTONES</label></div>
+          <div class="color-slot-top">
+            <input type="color" class="color-picker-native" id="picker_btn_text" value="#1e293b" oninput="syncFromPicker('d_btn_text','picker_btn_text')">
+            <input type="text" class="hex-mini-input" id="d_btn_text" value="#1e293b" oninput="syncFromHex('d_btn_text','picker_btn_text')">
+          </div>
+          <div class="chip-row" id="chips_btn_text"></div>
+        </div>
+
+        <div class="color-slot" style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="f-group">
+            <label>TIPO DE LETRA</label>
+            <select id="d_font" onchange="previewDesign()">
+              <option value="'Segoe UI', Roboto, Arial, sans-serif">Segoe UI (Estándar)</option>
+              <option value="Arial, Helvetica, sans-serif">Arial</option>
+              <option value="Verdana, Geneva, sans-serif">Verdana</option>
+              <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+              <option value="Georgia, 'Times New Roman', serif">Georgia (Clásica)</option>
+              <option value="'Consolas', 'Courier New', monospace">Consolas (Técnica)</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn-green" onclick="saveDesignSettings()">✓ Guardar Diseño</button>
+            <button type="button" class="btn-light" onclick="resetDesignSettings()">↺ Restablecer</button>
+            <span class="save-toast" id="designSavedToast"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="design-box">
+      <div class="design-box-title">3. Color Individual por Botón de Responsable (Guarda Automáticamente)</div>
+      <div class="m-grid" style="grid-template-columns: 1.4fr 1fr 1fr auto; align-items: end; margin-bottom:6px;">
+        <div class="f-group">
+          <label>RESPONSABLE</label>
+          <select id="d_resp_target" onchange="loadRespColorFields()"></select>
+        </div>
+        <div class="f-group">
+          <label>FONDO BOTÓN</label>
+          <div class="color-slot-top" style="margin-top:0;">
+            <input type="color" class="color-picker-native" id="picker_resp_bg" value="#ef4444" oninput="syncFromPicker('d_resp_bg','picker_resp_bg')">
+            <input type="text" class="hex-mini-input" id="d_resp_bg" placeholder="#ef4444" oninput="syncFromHex('d_resp_bg','picker_resp_bg')">
+          </div>
+        </div>
+        <div class="f-group">
+          <label>LETRA BOTÓN</label>
+          <div class="color-slot-top" style="margin-top:0;">
+            <input type="color" class="color-picker-native" id="picker_resp_fg" value="#ffffff" oninput="syncFromPicker('d_resp_fg','picker_resp_fg')">
+            <input type="text" class="hex-mini-input" id="d_resp_fg" placeholder="#ffffff" oninput="syncFromHex('d_resp_fg','picker_resp_fg')">
+          </div>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button type="button" class="btn-blue" onclick="saveSingleRespColor()">✓ Aplicar</button>
+          <button type="button" class="btn-light" onclick="resetSingleRespColor()" title="Quitar color propio">↺</button>
+        </div>
+      </div>
+      <div class="chip-row" id="chips_resp_bg"></div>
+      <div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn-light" onclick="applyRainbowToResponsables()">🌈 Dar colores vivos distintos a todos</button>
+        <span class="save-toast" id="respSavedToast"></span>
+      </div>
+    </div>
+
+    <div class="modal-head" style="margin-top:8px;">
+      <h3>🔒 Contraseña y Bloqueos</h3>
+    </div>
+
+    <div class="design-box" style="margin-bottom:8px;">
+      <div class="design-box-title">Cambiar o Restablecer Contraseña</div>
+      <div class="m-grid" style="margin-bottom:8px;">
+        <div class="f-group">
+          <label>CONTRASEÑA ANTIGUA (PARA CAMBIAR)</label>
+          <input type="password" id="d_old_pass" placeholder="Escribe tu contraseña actual">
+        </div>
+        <div class="f-group">
+          <label>NUEVA CONTRASEÑA</label>
+          <div class="pass-inline-row">
+            <input type="text" id="d_pass" placeholder="Escribe la nueva contraseña">
+            <button type="button" class="btn-green" onclick="setOrChangePassword()">🔄 Cambiar Contraseña</button>
+            <button type="button" class="btn-orange" onclick="resetPasswordToDefault()">↺ Restablecer Contraseña</button>
+          </div>
+        </div>
+      </div>
+      <div class="m-grid" style="margin-bottom:4px;">
+        <div class="f-group">
+          <label>ESTADO ACTUAL</label>
+          <input type="text" id="d_pass_status" readonly value="Clave por defecto activa (1234)">
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <span class="save-toast" id="passSavedToast"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="lock-grid">
+      <label class="lock-item"><input type="checkbox" id="lock_bells"> Bloquear ventana Campanas (+)</label>
+      <label class="lock-item"><input type="checkbox" id="lock_recipes"> Bloquear ventana Recetas (0,1 - 9,5)</label>
+      <label class="lock-item"><input type="checkbox" id="lock_restore"> Bloquear botón Restaurar</label>
+      <label class="lock-item"><input type="checkbox" id="lock_design"> Bloquear Diseño y Colores</label>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+      <button type="button" class="btn-blue" onclick="saveSecuritySettings()">🔒 Guardar Bloqueos y Clave</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CAMPANAS -->
+<div class="modal-bg" id="bellModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>🎩 Catálogo de Tipos de Campana</h3>
+      <button class="btn-light" onclick="closeModal('bellModal')">✕</button>
+    </div>
+    <div class="m-grid" style="grid-template-columns: repeat(4, 1fr);">
+      <div class="f-group"><label>Código</label><input type="text" id="b_code" placeholder="TX" maxlength="4"></div>
+      <div class="f-group"><label>Nombre</label><input type="text" id="b_name" placeholder="TEXANA"></div>
+      <div class="f-group"><label>Peso Std (g)</label><input type="number" id="b_peso" placeholder="180"></div>
+      <div class="f-group"><label>Partida</label><input type="number" id="b_part" placeholder="228"></div>
+    </div>
+    <button class="btn-green" onclick="addBellType()">+ Guardar Campana</button>
+    <table class="m-table">
+      <thead><tr><th>CÓDIGO</th><th>NOMBRE</th><th>PESO (g)</th><th>PARTIDA</th><th>QUITAR</th></tr></thead>
+      <tbody id="bellModalBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MODAL RECETAS -->
+<div class="modal-bg" id="recipeModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>📋 Recetas WEN por Grado (Precisión 6 Decimales)</h3>
+      <button class="btn-light" onclick="closeModal('recipeModal')">✕</button>
+    </div>
+    <table class="m-table">
+      <thead><tr><th>GRADO</th><th>GOMA MADRE (Lt/Lt)</th><th>ADITIVOS POR LITRO</th></tr></thead>
+      <tbody id="recipeModalBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const DEFAULT_SUPABASE_URL = "";
+const DEFAULT_SUPABASE_ANON_KEY = "";
+const DEFAULT_ROOM_ID = "turno_principal";
+const CLOUD_CFG_KEY = "simulador_absorcion_supabase_cfg_v1";
+
+let sbClient = null;
+let sbChannel = null;
+let syncTimer = null;
+let isApplyingRemote = false;
+let lastLocalPushAt = 0;
+
+const DEFAULT_BELLS = [
+  { code: "CP", name: "Capuccio",   peso: 96,  part: 416 },
+  { code: "DO", name: "Dona",       peso: 105, part: 390 },
+  { code: "CI", name: "Cisne",      peso: 110, part: 370 },
+  { code: "MG", name: "Mega",       peso: 115, part: 350 },
+  { code: "GR", name: "Greca",      peso: 125, part: 324 },
+  { code: "SG", name: "Stingy",     peso: 125, part: 324 },
+  { code: "CO", name: "Colombiana", peso: 135, part: 296 },
+  { code: "IT", name: "Italiana",   peso: 135, part: 296 },
+  { code: "TO", name: "Tolentino",  peso: 135, part: 296 },
+  { code: "SU", name: "Su",         peso: 140, part: 288 },
+  { code: "CA", name: "Campesina",  peso: 145, part: 276 },
+  { code: "YS", name: "Yasuni",     peso: 150, part: 264 },
+  { code: "HU", name: "Huomo",      peso: 155, part: 256 },
+  { code: "BY", name: "Billy",      peso: 160, part: 252 },
+  { code: "OT", name: "Otavalo",    peso: 170, part: 240 },
+  { code: "TE", name: "Texas",      peso: 180, part: 228 },
+  { code: "VA", name: "Vaquera",    peso: 180, part: 228 },
+  { code: "PN", name: "Panchita",   peso: 190, part: 210 },
+  { code: "MX", name: "Mexicana",   peso: 200, part: 200 },
+  { code: "PT", name: "Patate",     peso: 200, part: 200 },
+  { code: "DA", name: "Dallas",     peso: 210, part: 192 },
+  { code: "AL", name: "Alemana",    peso: 220, part: 182 },
+  { code: "CB", name: "Cowboy",     peso: 230, part: 176 },
+  { code: "MU", name: "Mustang",    peso: 240, part: 168 },
+  { code: "CM", name: "Campanera",  peso: 250, part: 160 },
+  { code: "MA", name: "Mariachi",   peso: 550, part: 72  }
+];
+
+const RECIPES = [
+  { val: "0.1", lbl: "0.1", qty: "0.016480" },
+  { val: "0.2", lbl: "0.2", qty: "0.025840" },
+  { val: "0.3", lbl: "0.3", qty: "0.035280" },
+  { val: "0.4", lbl: "0.4", qty: "0.044800" },
+  { val: "0.5", lbl: "0.5", qty: "0.054440" },
+  { val: "0.6", lbl: "0.6", qty: "0.064200" },
+  { val: "0.7", lbl: "0.7", qty: "0.074040" },
+  { val: "0.8", lbl: "0.8", qty: "0.083960" },
+  { val: "0.9", lbl: "0.9", qty: "0.094000" },
+  { val: "1.0", lbl: "1.0", qty: "0.104160" },
+  { val: "1.1", lbl: "1.1", qty: "0.114400" },
+  { val: "1.2", lbl: "1.2", qty: "0.124760" },
+  { val: "1.3", lbl: "1.3", qty: "0.135200" },
+  { val: "1.4", lbl: "1.4", qty: "0.145760" },
+  { val: "1.5", lbl: "1.5", qty: "0.156400" },
+  { val: "1.6", lbl: "1.6", qty: "0.167120" },
+  { val: "1.7", lbl: "1.7", qty: "0.178000" },
+  { val: "1.8", lbl: "1.8", qty: "0.188920" },
+  { val: "1.9", lbl: "1.9", qty: "0.200000" },
+  { val: "2.0", lbl: "2.0", qty: "0.211120" },
+  { val: "2.1", lbl: "2.1", qty: "0.222400" },
+  { val: "2.2", lbl: "2.2", qty: "0.233720" },
+  { val: "2.3", lbl: "2.3", qty: "0.245200" },
+  { val: "2.4", lbl: "2.4", qty: "0.256720" },
+  { val: "2.5", lbl: "2.5", qty: "0.268400" },
+  { val: "2.6", lbl: "2.6", qty: "0.280160" },
+  { val: "2.7", lbl: "2.7", qty: "0.292000" },
+  { val: "2.8", lbl: "2.8", qty: "0.303960" },
+  { val: "2.9", lbl: "2.9", qty: "0.316000" },
+  { val: "3.0", lbl: "3.0", qty: "0.328160" },
+  { val: "3.1", lbl: "3.1", qty: "0.340440" },
+  { val: "3.2", lbl: "3.2", qty: "0.352800" },
+  { val: "3.3", lbl: "3.3", qty: "0.365240" },
+  { val: "3.4", lbl: "3.4", qty: "0.377800" },
+  { val: "3.5", lbl: "3.5", qty: "0.390480" },
+  { val: "3.6", lbl: "3.6", qty: "0.403240" },
+  { val: "3.7", lbl: "3.7", qty: "0.416080" },
+  { val: "3.8", lbl: "3.8", qty: "0.429040" },
+  { val: "3.9", lbl: "3.9", qty: "0.442120" },
+  { val: "4.0", lbl: "4.0", qty: "0.455280" },
+  { val: "4.1", lbl: "4.1", qty: "0.468560" },
+  { val: "4.2", lbl: "4.2", qty: "0.481920" },
+  { val: "4.3", lbl: "4.3", qty: "0.495360" },
+  { val: "4.4", lbl: "4.4", qty: "0.508920" },
+  { val: "4.5", lbl: "4.5", qty: "0.522600" },
+  { val: "4.6", lbl: "4.6", qty: "0.536360" },
+  { val: "4.7", lbl: "4.7", qty: "0.550240" },
+  { val: "4.8", lbl: "4.8", qty: "0.564200" },
+  { val: "4.9", lbl: "4.9", qty: "0.578280" },
+  { val: "5.0", lbl: "5.0", qty: "0.592440" },
+  { val: "5.1", lbl: "5.1", qty: "0.606720" },
+  { val: "5.2", lbl: "5.2", qty: "0.621080" },
+  { val: "5.3", lbl: "5.3", qty: "0.635560" },
+  { val: "5.4", lbl: "5.4", qty: "0.650120" },
+  { val: "5.5", lbl: "5.5", qty: "0.664800" },
+  { val: "5.6", lbl: "5.6", qty: "0.679600" },
+  { val: "5.7", lbl: "5.7", qty: "0.694480" },
+  { val: "5.8", lbl: "5.8", qty: "0.709440" },
+  { val: "5.9", lbl: "5.9", qty: "0.724520" },
+  { val: "6.0", lbl: "6.0", qty: "0.739680" },
+  { val: "6.1", lbl: "6.1", qty: "0.754960" },
+  { val: "6.2", lbl: "6.2", qty: "0.770360" },
+  { val: "6.3", lbl: "6.3", qty: "0.785840" },
+  { val: "6.4", lbl: "6.4", qty: "0.801400" },
+  { val: "6.5", lbl: "6.5", qty: "0.817080" },
+  { val: "6.6", lbl: "6.6", qty: "0.832880" },
+  { val: "6.7", lbl: "6.7", qty: "0.848760" },
+  { val: "6.8", lbl: "6.8", qty: "0.864720" },
+  { val: "6.9", lbl: "6.9", qty: "0.880800" },
+  { val: "7.0", lbl: "7.0", qty: "0.897000" },
+  { val: "7.1", lbl: "7.1", qty: "0.910200" },
+  { val: "7.2", lbl: "7.2", qty: "0.923400" },
+  { val: "7.3", lbl: "7.3", qty: "0.936600" },
+  { val: "7.4", lbl: "7.4", qty: "0.949800" },
+  { val: "7.5", lbl: "7.5", qty: "0.963000" },
+  { val: "7.6", lbl: "7.6", qty: "0.976200" },
+  { val: "7.7", lbl: "7.7", qty: "0.989400" },
+  { val: "7.8", lbl: "7.8", qty: "1.002600" },
+  { val: "7.9", lbl: "7.9", qty: "1.015800" },
+  { val: "8.0", lbl: "8.0", qty: "1.029000" },
+  { val: "8.1", lbl: "8.1", qty: "1.042200" },
+  { val: "8.2", lbl: "8.2", qty: "1.055400" },
+  { val: "8.3", lbl: "8.3", qty: "1.068600" },
+  { val: "8.4", lbl: "8.4", qty: "1.081800" },
+  { val: "8.5", lbl: "8.5", qty: "1.095000" },
+  { val: "8.6", lbl: "8.6", qty: "1.108200" },
+  { val: "8.7", lbl: "8.7", qty: "1.121400" },
+  { val: "8.8", lbl: "8.8", qty: "1.134600" },
+  { val: "8.9", lbl: "8.9", qty: "1.147800" },
+  { val: "9.0", lbl: "9.0", qty: "1.161000" },
+  { val: "9.1", lbl: "9.1", qty: "1.174200" },
+  { val: "9.2", lbl: "9.2", qty: "1.187400" },
+  { val: "9.3", lbl: "9.3", qty: "1.200600" },
+  { val: "9.4", lbl: "9.4", qty: "1.213800" },
+  { val: "9.5", lbl: "9.5", qty: "1.227000" }
+];
+
+const DEFAULT_TURN_RESPONSABLES = [
+  "Narváez José",
+  "Silva José",
+  "Ramírez Vidal",
+  "Collaguazo Santiago",
+  "Bustamante Luis",
+  "Rivadeneira Juan",
+  "Quispe Milton",
+  "Guamán Tomás",
+  "García Tony",
+  "Chanaluisa Cristian"
+];
+
+const DEFAULT_FOLDERS = ["Diciembre"];
+const DEFAULT_YEARS = ["2026", "2027"];
+
+const MONTH_INDEX_MAP = {
+  ene: 0, enero: 0,
+  feb: 1, febrero: 1,
+  mar: 2, marzo: 2,
+  abr: 3, abril: 3,
+  may: 4, mayo: 4,
+  jun: 5, junio: 5,
+  jul: 6, julio: 6,
+  ago: 7, agosto: 7,
+  sep: 8, set: 8, septiembre: 8, setiembre: 8,
+  oct: 9, octubre: 9,
+  nov: 10, noviembre: 10,
+  dic: 11, diciembre: 11
+};
+
+const MONTH_NAMES_BY_IDX = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+];
+
+function inferMonthFromFecha(fechaStr) {
+  const m = String(fechaStr || "").toLowerCase().match(/^\d{1,2}\s*[-/.\s]\s*([a-záéíóú]+)/i);
+  if (!m) return null;
+  const key = m[1].normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (key in MONTH_INDEX_MAP) return MONTH_NAMES_BY_IDX[MONTH_INDEX_MAP[key]];
+  return null;
+}
+
+function parseFechaSortKey(b) {
+  const yr = parseInt(String(b && b.anio ? b.anio : "2026"), 10) || 2026;
+  const rawFecha = String(b && b.fecha ? b.fecha : "").toLowerCase().trim();
+  const folderName = String(b && b.folder ? b.folder : "").toLowerCase().trim();
+
+  let day = 0;
+  let month = -1;
+
+  const parts = rawFecha.match(/^(\d{1,2})\s*[-/.\s]\s*([a-záéíóú]+)/i);
+  if (parts) {
+    day = parseInt(parts[1], 10) || 0;
+    const mKey = parts[2].normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (mKey in MONTH_INDEX_MAP) month = MONTH_INDEX_MAP[mKey];
+  } else {
+    const onlyNum = rawFecha.match(/^(\d{1,2})$/);
+    if (onlyNum) day = parseInt(onlyNum[1], 10) || 0;
+  }
+
+  if (month === -1 && folderName) {
+    const fKey = folderName.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (fKey in MONTH_INDEX_MAP) month = MONTH_INDEX_MAP[fKey];
+  }
+  if (month === -1) month = 99;
+
+  return yr * 10000 + month * 100 + day;
+}
+
+function sortBatchListChronologically(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((b, origIdx) => ({ b, origIdx }))
+    .sort((x, y) => {
+      const ka = parseFechaSortKey(x.b);
+      const kb = parseFechaSortKey(y.b);
+      if (ka !== kb) return ka - kb;
+      const fa = String(x.b.fecha || "").toLowerCase();
+      const fb = String(y.b.fecha || "").toLowerCase();
+      if (fa !== fb) return fa.localeCompare(fb);
+      return x.origIdx - y.origIdx;
+    })
+    .map(item => item.b);
+}
+
+const VIVID_COLORS = [
+  "#ef4444", "#dc2626", "#f97316", "#ea580c", "#eab308", "#ca8a04",
+  "#22c55e", "#16a34a", "#14b8a6", "#06b6d4", "#3b82f6", "#2563eb",
+  "#8b5cf6", "#7c3aed", "#ec4899", "#db2777", "#ffffff", "#0f172a"
+];
+
+const RAINBOW_PAIRS = [
+  { bg: "#ef4444", fg: "#ffffff" },
+  { bg: "#2563eb", fg: "#ffffff" },
+  { bg: "#16a34a", fg: "#ffffff" },
+  { bg: "#f97316", fg: "#ffffff" },
+  { bg: "#7c3aed", fg: "#ffffff" },
+  { bg: "#db2777", fg: "#ffffff" },
+  { bg: "#0891b2", fg: "#ffffff" },
+  { bg: "#eab308", fg: "#0f172a" },
+  { bg: "#4f46e5", fg: "#ffffff" },
+  { bg: "#059669", fg: "#ffffff" }
+];
+
+const STORAGE_KEY_V13 = "simulador_absorcion_turno_v13";
+const DEFAULT_DESIGN = {
+  bg: "#f1f5f9",
+  card: "#ffffff",
+  text: "#0f172a",
+  btnBg: "#ffffff",
+  btnText: "#1e293b",
+  font: "'Segoe UI', Roboto, Arial, sans-serif",
+  respColors: {}
+};
+
+let dateUnlocked = { copa: false, ala: false };
+let inlineEditingRespName = null;
+
+let state = {
+  responsables: [...DEFAULT_TURN_RESPONSABLES],
+  activeResp: "Narváez José",
+  bells: [...DEFAULT_BELLS],
+  years: [...DEFAULT_YEARS],
+  folders: [...DEFAULT_FOLDERS],
+  prodOpen: { copa: false, ala: false },
+  openYear: { copa: "2026", ala: "2026" },
+  saveFolder: { copa: "Diciembre", ala: "Diciembre" },
+  openFolder: { copa: "Diciembre", ala: "Diciembre" },
+  selectedDate: { copa: "ALL", ala: "ALL" },
+  design: { ...DEFAULT_DESIGN, respColors: {} },
+  security: { password: "", locked: { bells: false, recipes: false, restore: false, design: false } },
+  records: {}
+};
+
+function safeNum(v, fallback = 0) {
+  if (typeof v === "string") v = v.replace(",", ".").trim();
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function parseDecimal(v) {
+  if (v === null || v === undefined || v === "") return NaN;
+  const cleaned = String(v).replace(",", ".").replace("%", "").trim();
+  return Number(cleaned);
+}
+
+function normalizeRespName(name) {
+  const clean = String(name || "").trim();
+  if (/^garc[íi]a\s+tom+y$/i.test(clean)) return "García Tony";
+  return clean;
+}
+
+function deduplicateBatchList(list, expectedSec = "") {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  list.forEach(b => {
+    if (!b || typeof b !== "object") return;
+    if (expectedSec && b.sec && String(b.sec).toLowerCase() !== expectedSec) return;
+    if (!Array.isArray(b.samples) || !b.samples.length) return;
+
+    const cleanSamples = b.samples
+      .filter(s => s && !isNaN(parseDecimal(s.base)) && !isNaN(parseDecimal(s.second)) && parseDecimal(s.base) > 0)
+      .map((s, idx) => {
+        const baseNum = parseDecimal(s.base);
+        const secNum = parseDecimal(s.second);
+        const absG = !isNaN(parseDecimal(s.absG)) ? parseDecimal(s.absG) : Math.round((baseNum - secNum) * 10) / 10;
+        const pct = !isNaN(parseDecimal(s.pct)) ? parseDecimal(s.pct) : ((secNum - baseNum) / baseNum) * 100;
+        return {
+          num: Number(s.num) > 0 ? Number(s.num) : idx + 1,
+          base: baseNum,
+          second: secNum,
+          absG,
+          pct,
+          estado: s.estado || b.estado || "H"
+        };
+      });
+
+    if (!cleanSamples.length) return;
+
+    const sigSamples = cleanSamples
+      .map(s => `${s.num}:${s.base}:${s.second}`)
+      .join("|");
+    const secTag = expectedSec || String(b.sec || "").toLowerCase() || "any";
+    const sig = [
+      secTag,
+      String(b.anio || "2026").trim(),
+      String(b.folder || "Diciembre").trim().toLowerCase(),
+      String(b.fecha || "").trim().toLowerCase(),
+      String(b.hr || "").trim().toLowerCase(),
+      String(b.pedido || "").trim().toLowerCase(),
+      String(b.tipo || "").trim().toUpperCase(),
+      String(b.grado || "").trim(),
+      sigSamples
+    ].join("::");
+
+    if (!seen.has(sig)) {
+      seen.add(sig);
+      out.push({
+        ...b,
+        sec: expectedSec || b.sec,
+        pedido: String(b.pedido || "").trim(),
+        reproceso: Boolean(b.reproceso),
+        samples: cleanSamples
+      });
+    }
+  });
+  return sortBatchListChronologically(out);
+}
+
+function applyRespNameMigration() {
+  state.responsables = state.responsables.map(r => normalizeRespName(r)).filter(Boolean);
+  const seen = new Set();
+  state.responsables = state.responsables.filter(r => {
+    const k = r.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  if (!state.responsables.length) state.responsables = [...DEFAULT_TURN_RESPONSABLES];
+
+  state.activeResp = normalizeRespName(state.activeResp);
+  if (!state.responsables.includes(state.activeResp)) {
+    state.activeResp = state.responsables[0];
+  }
+
+  if (state.records && typeof state.records === "object") {
+    Object.keys(state.records).forEach(k => {
+      const nk = normalizeRespName(k);
+      const srcRec = state.records[k] || { copa: [], ala: [] };
+      const cleanCopa = deduplicateBatchList(srcRec.copa || [], "copa");
+      const cleanAla = deduplicateBatchList(srcRec.ala || [], "ala");
+
+      if (nk !== k) {
+        const targetRec = state.records[nk] || { copa: [], ala: [] };
+        state.records[nk] = {
+          copa: deduplicateBatchList([...(targetRec.copa || []), ...cleanCopa], "copa"),
+          ala: deduplicateBatchList([...(targetRec.ala || []), ...cleanAla], "ala")
+        };
+        delete state.records[k];
+      } else {
+        state.records[nk] = {
+          copa: cleanCopa,
+          ala: cleanAla
+        };
+      }
+    });
+  }
+
+  if (state.design && state.design.respColors && typeof state.design.respColors === "object") {
+    Object.keys(state.design.respColors).forEach(k => {
+      const nk = normalizeRespName(k);
+      if (nk !== k) {
+        if (!state.design.respColors[nk]) state.design.respColors[nk] = state.design.respColors[k];
+        delete state.design.respColors[k];
+      }
+    });
+  }
+}
+
+function getCloudConfig() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || "{}");
+  } catch {}
+  return {
+    url: (saved.url || DEFAULT_SUPABASE_URL || "").trim(),
+    key: (saved.key || DEFAULT_SUPABASE_ANON_KEY || "").trim(),
+    room: (saved.room || DEFAULT_ROOM_ID || "turno_principal").trim(),
+    autoSave: saved.autoSave !== false
+  };
+}
+
+function toggleAutoSaveCloud(enabled) {
+  const cfg = getCloudConfig();
+  cfg.autoSave = Boolean(enabled);
+  localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
+  if (cfg.autoSave && sbClient) {
+    setCloudBadge("ok", `🟢 Autoguardado activo · ${cfg.room}`);
+    scheduleCloudPush();
+  } else if (sbClient) {
+    setCloudBadge("", `⏸️ Autoguardado pausado · ${cfg.room}`);
+  }
+}
+
+function setCloudBadge(mode, text) {
+  const el = document.getElementById("cloudStatusBadge");
+  if (!el) return;
+  el.className = "cloud-pill" + (mode ? ` ${mode}` : "");
+  el.textContent = text;
+}
+
+function openCloudModal() {
+  const cfg = getCloudConfig();
+  document.getElementById("sb_url").value = cfg.url;
+  document.getElementById("sb_key").value = cfg.key;
+  document.getElementById("sb_room").value = cfg.room;
+  document.getElementById("sb_autosave").checked = cfg.autoSave;
+  document.getElementById("cloudModal").classList.add("open");
+}
+
+function saveCloudConfig() {
+  const url = document.getElementById("sb_url").value.trim();
+  const key = document.getElementById("sb_key").value.trim();
+  const room = document.getElementById("sb_room").value.trim() || "turno_principal";
+  const autoSave = document.getElementById("sb_autosave").checked;
+  if (!url || !key) {
+    alert("Ingresa la Project URL y la Anon Public Key de Supabase.");
+    return;
+  }
+  localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify({ url, key, room, autoSave }));
+  closeModal("cloudModal");
+  initSupabaseSync(true);
+}
+
+function disconnectCloud() {
+  localStorage.removeItem(CLOUD_CFG_KEY);
+  if (sbChannel && sbClient) {
+    sbClient.removeChannel(sbChannel);
+  }
+  sbChannel = null;
+  sbClient = null;
+  setCloudBadge("", "☁️ Solo local (clic para nube)");
+  closeModal("cloudModal");
+}
+
+function applyRemoteStatePayload(remoteState) {
+  if (!remoteState || typeof remoteState !== "object") return;
+  isApplyingRemote = true;
+  try {
+    if (Array.isArray(remoteState.responsables) && remoteState.responsables.length) {
+      state.responsables = remoteState.responsables;
+    }
+    if (remoteState.activeResp) {
+      state.activeResp = remoteState.activeResp;
+    }
+    if (Array.isArray(remoteState.bells) && remoteState.bells.length) state.bells = remoteState.bells;
+    if (Array.isArray(remoteState.years) && remoteState.years.length) state.years = remoteState.years;
+    if (Array.isArray(remoteState.folders) && remoteState.folders.length) {
+      state.folders = [...remoteState.folders];
+    }
+    if (remoteState.design && typeof remoteState.design === "object") {
+      state.design = {
+        bg: normalizeHex(remoteState.design.bg, DEFAULT_DESIGN.bg),
+        card: normalizeHex(remoteState.design.card, DEFAULT_DESIGN.card),
+        text: normalizeHex(remoteState.design.text, DEFAULT_DESIGN.text),
+        btnBg: normalizeHex(remoteState.design.btnBg, DEFAULT_DESIGN.btnBg),
+        btnText: normalizeHex(remoteState.design.btnText, DEFAULT_DESIGN.btnText),
+        font: remoteState.design.font || DEFAULT_DESIGN.font,
+        respColors: (remoteState.design.respColors && typeof remoteState.design.respColors === "object")
+          ? { ...remoteState.design.respColors }
+          : {}
+      };
+    }
+    if (remoteState.security && typeof remoteState.security === "object") {
+      state.security = {
+        password: typeof remoteState.security.password === "string" ? remoteState.security.password.trim() : "",
+        locked: {
+          bells: Boolean(remoteState.security.locked && remoteState.security.locked.bells),
+          recipes: Boolean(remoteState.security.locked && remoteState.security.locked.recipes),
+          restore: Boolean(remoteState.security.locked && remoteState.security.locked.restore),
+          design: Boolean(remoteState.security.locked && remoteState.security.locked.design)
+        }
+      };
+    }
+    if (remoteState.records && typeof remoteState.records === "object") {
+      state.records = remoteState.records;
+    }
+
+    applyRespNameMigration();
+    ensureFoldersAndRecords();
+    localStorage.setItem(STORAGE_KEY_V13, JSON.stringify(state));
+    applyDesignToDOM();
+    populateBellSelects();
+    populateSpecSelects();
+    renderResponsablesPanel();
+    renderResultsTables();
+  } finally {
+    isApplyingRemote = false;
+  }
+}
+
+async function pushStateToSupabase() {
+  if (!sbClient || isApplyingRemote) return;
+  const cfg = getCloudConfig();
+  if (!cfg.url || !cfg.key) return;
+
+  setCloudBadge("syncing", `🟡 Autoguardando (${cfg.room})...`);
+  lastLocalPushAt = Date.now();
+  try {
+    const { error } = await sbClient
+      .from("planillas_turno")
+      .upsert(
+        {
+          room_id: cfg.room,
+          state_json: state,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "room_id" }
+      );
+    if (error) throw error;
+    setCloudBadge("ok", cfg.autoSave ? `🟢 Autoguardado · ${cfg.room}` : `🟢 Sincronizado · ${cfg.room}`);
+  } catch (err) {
+    console.error("Error subiendo a Supabase:", err);
+    setCloudBadge("err", "🟠 Sin conexión / Local");
+  }
+}
+
+function scheduleCloudPush(forceEvenIfPaused = false) {
+  if (!sbClient || isApplyingRemote) return;
+  const cfg = getCloudConfig();
+  if (!cfg.autoSave && !forceEvenIfPaused) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    pushStateToSupabase();
+  }, 250);
+}
+
+async function forcePullFromCloud() {
+  if (!sbClient) {
+    alert("Primero conecta tu proyecto Supabase.");
+    return;
+  }
+  const cfg = getCloudConfig();
+  setCloudBadge("syncing", "🟡 Descargando...");
+  const { data, error } = await sbClient
+    .from("planillas_turno")
+    .select("state_json")
+    .eq("room_id", cfg.room)
+    .maybeSingle();
+
+  if (error) {
+    setCloudBadge("err", "🟠 Error al descargar");
+    alert("No se pudo descargar de Supabase: " + error.message);
+    return;
+  }
+  if (data && data.state_json) {
+    applyRemoteStatePayload(data.state_json);
+    setCloudBadge("ok", cfg.autoSave ? `🟢 Autoguardado · ${cfg.room}` : `🟢 Sincronizado · ${cfg.room}`);
+  } else {
+    setCloudBadge("ok", `🟢 Sala vacía · ${cfg.room}`);
+    alert("Aún no hay datos guardados en esta sala en la nube.");
+  }
+}
+
+async function forcePushToCloud() {
+  if (!sbClient) {
+    alert("Primero conecta tu proyecto Supabase.");
+    return;
+  }
+  await pushStateToSupabase();
+}
+
+async function initSupabaseSync(forceInitialCheck = false) {
+  const cfg = getCloudConfig();
+  if (!cfg.url || !cfg.key || !window.supabase) {
+    setCloudBadge("", "☁️ Solo local (clic para nube)");
+    return;
+  }
+
+  try {
+    if (sbChannel && sbClient) {
+      await sbClient.removeChannel(sbChannel);
+    }
+    sbClient = window.supabase.createClient(cfg.url, cfg.key);
+    setCloudBadge("syncing", `🟡 Conectando (${cfg.room})...`);
+
+    const { data, error } = await sbClient
+      .from("planillas_turno")
+      .select("state_json")
+      .eq("room_id", cfg.room)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (data && data.state_json) {
+      applyRemoteStatePayload(data.state_json);
+    } else if (forceInitialCheck) {
+      await pushStateToSupabase();
+    }
+
+    sbChannel = sbClient
+      .channel(`realtime_planillas_${cfg.room}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "planillas_turno",
+          filter: `room_id=eq.${cfg.room}`
+        },
+        payload => {
+          if (Date.now() - lastLocalPushAt < 900) return;
+          if (payload.new && payload.new.state_json) {
+            applyRemoteStatePayload(payload.new.state_json);
+            setCloudBadge("ok", cfg.autoSave ? `🟢 Autoguardado · ${cfg.room}` : `🟢 Actualizado · ${cfg.room}`);
+          }
+        }
+      )
+      .subscribe(status => {
+        if (status === "SUBSCRIBED") {
+          setCloudBadge("ok", cfg.autoSave ? `🟢 Autoguardado · ${cfg.room}` : `🟢 Sincronizado · ${cfg.room}`);
+        }
+      });
+  } catch (err) {
+    console.error("Error conectando Supabase:", err);
+    setCloudBadge("err", "🟠 Sin conexión / Local");
+  }
+}
+
+function normalizeHex(val, fallback) {
+  if (!val) return fallback;
+  let s = String(val).trim();
+  if (!s.startsWith("#")) s = "#" + s;
+  if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+    return "#" + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+  }
+  if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase();
+  return fallback;
+}
+
+function showToast(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.textContent = ""; }, 2600);
+}
+
+function sanitizeRecordsInPlace() {
+  const fallbackFolder = state.folders.includes("Diciembre") ? "Diciembre" : state.folders[0];
+  state.responsables.forEach(r => {
+    if (!state.records[r]) state.records[r] = { copa: [], ala: [] };
+    if (!Array.isArray(state.records[r].copa)) state.records[r].copa = [];
+    if (!Array.isArray(state.records[r].ala)) state.records[r].ala = [];
+
+    ["copa", "ala"].forEach(sec => {
+      const cleaned = state.records[r][sec]
+        .filter(b => b && typeof b === "object" && (!b.sec || String(b.sec).toLowerCase() === sec))
+        .map(b => {
+          const cleanSamples = (Array.isArray(b.samples) ? b.samples : [])
+            .filter(s => s && !isNaN(parseDecimal(s.base)) && !isNaN(parseDecimal(s.second)) && parseDecimal(s.base) > 0)
+            .map((s, idx) => {
+              const baseNum = parseDecimal(s.base);
+              const secNum = parseDecimal(s.second);
+              const absG = !isNaN(parseDecimal(s.absG)) ? parseDecimal(s.absG) : Math.round((baseNum - secNum) * 10) / 10;
+              const pct = !isNaN(parseDecimal(s.pct)) ? parseDecimal(s.pct) : ((secNum - baseNum) / baseNum) * 100;
+              return {
+                num: Number(s.num) > 0 ? Number(s.num) : idx + 1,
+                base: baseNum,
+                second: secNum,
+                absG,
+                pct,
+                estado: s.estado || b.estado || "H"
+              };
+            });
+
+          const rawYr = String(b.anio || "").trim();
+          const yr = /^\d{4}$/.test(rawYr) ? rawYr : "2026";
+          if (!state.years.includes(yr)) {
+            state.years.push(yr);
+            state.years.sort();
+          }
+
+          const inferredMonth = inferMonthFromFecha(b.fecha);
+          const rawFld = String(b.folder || "").trim();
+          const isNumericOrDateFolder = !rawFld || /^\d+$/.test(rawFld) || /^\d{1,2}\s*[-/.\s]/.test(rawFld);
+          const fld = isNumericOrDateFolder ? (inferredMonth || fallbackFolder) : rawFld;
+          if (!state.folders.includes(fld)) {
+            state.folders.push(fld);
+          }
+
+          return {
+            ...b,
+            sec,
+            pedido: String(b.pedido || "").trim(),
+            reproceso: Boolean(b.reproceso),
+            folder: fld,
+            anio: yr,
+            samples: cleanSamples
+          };
+        })
+        .filter(b => b.samples.length > 0);
+
+      state.records[r][sec] = deduplicateBatchList(cleaned, sec);
+    });
+  });
+}
+
+function ensureFoldersAndRecords() {
+  if (!Array.isArray(state.folders) || !state.folders.length) {
+    state.folders = [...DEFAULT_FOLDERS];
+  }
+  state.folders = state.folders.filter(f => f && !/^\d+$/.test(String(f).trim()) && !/^\d{1,2}\s*[-/.\s]/.test(String(f).trim()));
+  if (!state.folders.length) state.folders = [...DEFAULT_FOLDERS];
+
+  if (!Array.isArray(state.years) || !state.years.length) {
+    state.years = [...DEFAULT_YEARS];
+  }
+  state.years = state.years.filter(y => /^\d{4}$/.test(String(y).trim())).map(String);
+  if (!state.years.length) state.years = [...DEFAULT_YEARS];
+  const currentYear = String(new Date().getFullYear());
+  if (!state.years.includes(currentYear)) state.years.push(currentYear);
+  state.years.sort();
+
+  if (!state.prodOpen || typeof state.prodOpen !== "object") {
+    state.prodOpen = { copa: true, ala: true };
+  }
+  if (!state.openYear || typeof state.openYear !== "object") {
+    state.openYear = { copa: "2026", ala: "2026" };
+  }
+  if (!state.selectedDate || typeof state.selectedDate !== "object") {
+    state.selectedDate = { copa: "ALL", ala: "ALL" };
+  }
+
+  ["copa", "ala"].forEach(sec => {
+    if (!state.openYear[sec] || !state.years.includes(state.openYear[sec])) {
+      state.openYear[sec] = state.years.includes("2026") ? "2026" : state.years[0];
+    }
+    if (!state.saveFolder || !state.folders.includes(state.saveFolder[sec])) {
+      state.saveFolder[sec] = state.folders.includes("Diciembre") ? "Diciembre" : state.folders[0];
+    }
+    if (!state.openFolder || !state.folders.includes(state.openFolder[sec])) {
+      state.openFolder[sec] = state.saveFolder[sec];
+    }
+    if (!state.selectedDate[sec]) {
+      state.selectedDate[sec] = "ALL";
+    }
+  });
+
+  sanitizeRecordsInPlace();
+}
+
+function syncAndUpdateAll() {
+  applyRespNameMigration();
+  ensureFoldersAndRecords();
+  persistState();
+  if (sbClient) {
+    pushStateToSupabase();
+  }
+  applyDesignToDOM();
+  renderResponsablesPanel();
+  renderResultsTables();
+  alert("Datos actualizados y cuadrados entre simulador, respaldo y Excel.");
+}
+
+function applyDateLockUI(sec) {
+  const inp = document.getElementById(`${sec}_fecha`);
+  const btn = document.getElementById(`${sec}_fecha_lock_btn`);
+  const unlocked = Boolean(dateUnlocked[sec]);
+  if (inp) inp.disabled = !unlocked;
+  if (btn) {
+    btn.textContent = unlocked ? "🔓" : "🔒";
+    btn.title = unlocked
+      ? "Fecha desbloqueada (clic para volver a bloquear)"
+      : "Fecha bloqueada con contraseña (clic para editar fecha)";
+  }
+}
+
+function toggleDateLock(sec) {
+  if (dateUnlocked[sec]) {
+    dateUnlocked[sec] = false;
+    applyDateLockUI(sec);
+    return;
+  }
+  if (!verifyPasswordPrompt("La fecha está bloqueada para evitar cambios accidentales.")) return;
+  dateUnlocked[sec] = true;
+  applyDateLockUI(sec);
+  const inp = document.getElementById(`${sec}_fecha`);
+  if (inp) {
+    inp.focus();
+    inp.select();
+  }
+}
+
+function loadSavedState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_V13)
+      || localStorage.getItem("simulador_absorcion_turno_v12")
+      || localStorage.getItem("simulador_absorcion_turno_v11")
+      || localStorage.getItem("simulador_absorcion_turno_v10")
+      || localStorage.getItem("simulador_absorcion_turno_v9")
+      || localStorage.getItem("simulador_absorcion_turno_v7")
+      || localStorage.getItem("simulador_absorcion_wen_v6")
+      || localStorage.getItem("simulador_absorcion_wen_v5");
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (Array.isArray(p.responsables) && p.responsables.length) state.responsables = p.responsables;
+      if (p.activeResp) state.activeResp = p.activeResp;
+      if (Array.isArray(p.bells) && p.bells.length) state.bells = p.bells;
+      if (Array.isArray(p.years) && p.years.length) state.years = p.years;
+      if (Array.isArray(p.folders) && p.folders.length) {
+        state.folders = [...p.folders];
+      }
+      if (p.prodOpen && typeof p.prodOpen === "object") {
+        state.prodOpen = { copa: Boolean(p.prodOpen.copa), ala: Boolean(p.prodOpen.ala) };
+      }
+      if (p.openYear && typeof p.openYear === "object") {
+        state.openYear = {
+          copa: p.openYear.copa || "2026",
+          ala: p.openYear.ala || "2026"
+        };
+      }
+      if (p.saveFolder && typeof p.saveFolder === "object") {
+        state.saveFolder = {
+          copa: p.saveFolder.copa || "Diciembre",
+          ala: p.saveFolder.ala || "Diciembre"
+        };
+      }
+      if (p.openFolder && typeof p.openFolder === "object") {
+        state.openFolder = {
+          copa: p.openFolder.copa || "Diciembre",
+          ala: p.openFolder.ala || "Diciembre"
+        };
+      }
+      if (p.selectedDate && typeof p.selectedDate === "object") {
+        state.selectedDate = {
+          copa: p.selectedDate.copa || "ALL",
+          ala: p.selectedDate.ala || "ALL"
+        };
+      }
+      if (p.design && typeof p.design === "object") {
+        state.design = {
+          bg: normalizeHex(p.design.bg, DEFAULT_DESIGN.bg),
+          card: normalizeHex(p.design.card, DEFAULT_DESIGN.card),
+          text: normalizeHex(p.design.text, DEFAULT_DESIGN.text),
+          btnBg: normalizeHex(p.design.btnBg, DEFAULT_DESIGN.btnBg),
+          btnText: normalizeHex(p.design.btnText, DEFAULT_DESIGN.btnText),
+          font: p.design.font || DEFAULT_DESIGN.font,
+          respColors: (p.design.respColors && typeof p.design.respColors === "object") ? { ...p.design.respColors } : {}
+        };
+      }
+      if (p.security && typeof p.security === "object") {
+        state.security = {
+          password: typeof p.security.password === "string" ? p.security.password.trim() : "",
+          locked: {
+            bells: Boolean(p.security.locked && p.security.locked.bells),
+            recipes: Boolean(p.security.locked && p.security.locked.recipes),
+            restore: Boolean(p.security.locked && p.security.locked.restore),
+            design: Boolean(p.security.locked && p.security.locked.design)
+          }
+        };
+      }
+      if (p.records && typeof p.records === "object") state.records = p.records;
+    }
+  } catch (err) {
+    console.error(err);
+  }
+  applyRespNameMigration();
+  ensureFoldersAndRecords();
+}
+
+function persistState() {
+  localStorage.setItem(STORAGE_KEY_V13, JSON.stringify(state));
+  scheduleCloudPush();
+}
+
+function downloadJsonBackup() {
+  applyRespNameMigration();
+  ensureFoldersAndRecords();
+  persistState();
+  const payload = JSON.stringify(state, null, 2);
+  const blob = new Blob([payload], { type: "application/json;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Respaldo_Absorcion_${new Date().toISOString().split("T")[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function applyDesignToDOM() {
+  const root = document.documentElement;
+  root.style.setProperty("--bg", state.design.bg);
+  root.style.setProperty("--card", state.design.card);
+  root.style.setProperty("--text", state.design.text);
+  root.style.setProperty("--btn-bg", state.design.btnBg);
+  root.style.setProperty("--btn-text", state.design.btnText);
+  root.style.setProperty("--font-family", state.design.font);
+  renderResponsablesPanel();
+}
+
+function buildChipRow(containerId, hexInputId, pickerId) {
+  const host = document.getElementById(containerId);
+  if (!host) return;
+  host.innerHTML = VIVID_COLORS.map(hex =>
+    `<button type="button" class="color-chip" style="background:${hex}" title="${hex}" onclick="pickColorChip('${hexInputId}','${pickerId}','${hex}')"></button>`
+  ).join("");
+}
+
+function pickColorChip(hexInputId, pickerId, hex) {
+  const hEl = document.getElementById(hexInputId);
+  const pEl = document.getElementById(pickerId);
+  if (hEl) hEl.value = hex;
+  if (pEl) pEl.value = normalizeHex(hex, pEl.value || "#000000");
+  if (hexInputId === "d_resp_bg" || hexInputId === "d_resp_fg") {
+    previewSingleRespColor();
+  } else {
+    previewDesign();
+  }
+}
+
+function syncFromPicker(hexInputId, pickerId) {
+  const hEl = document.getElementById(hexInputId);
+  const pEl = document.getElementById(pickerId);
+  if (hEl && pEl) hEl.value = pEl.value.toLowerCase();
+  if (hexInputId === "d_resp_bg" || hexInputId === "d_resp_fg") {
+    previewSingleRespColor();
+  } else {
+    previewDesign();
+  }
+}
+
+function syncFromHex(hexInputId, pickerId) {
+  const hEl = document.getElementById(hexInputId);
+  const pEl = document.getElementById(pickerId);
+  if (!hEl) return;
+  const raw = hEl.value.trim();
+  if (/^#?[0-9a-fA-F]{6}$/.test(raw) && pEl) {
+    pEl.value = normalizeHex(raw, pEl.value);
+  }
+  if (hexInputId === "d_resp_bg" || hexInputId === "d_resp_fg") {
+    previewSingleRespColor();
+  } else {
+    previewDesign();
+  }
+}
+
+function populateRespColorSelect() {
+  const sel = document.getElementById("d_resp_target");
+  if (!sel) return;
+  sel.innerHTML = state.responsables.map(r => `<option value="${escXml(r)}">${escXml(r)}</option>`).join("");
+  if (state.responsables.includes(state.activeResp)) {
+    sel.value = state.activeResp;
+  }
+  loadRespColorFields();
+}
+
+function loadRespColorFields() {
+  const sel = document.getElementById("d_resp_target");
+  if (!sel) return;
+  const r = sel.value;
+  const custom = (state.design.respColors && state.design.respColors[r]) || {};
+  document.getElementById("d_resp_bg").value = custom.bg || "";
+  document.getElementById("d_resp_fg").value = custom.fg || "";
+  document.getElementById("picker_resp_bg").value = normalizeHex(custom.bg, "#ef4444");
+  document.getElementById("picker_resp_fg").value = normalizeHex(custom.fg, "#ffffff");
+}
+
+function previewSingleRespColor() {
+  const r = document.getElementById("d_resp_target").value;
+  const bg = document.getElementById("d_resp_bg").value.trim();
+  const fg = document.getElementById("d_resp_fg").value.trim();
+  if (!state.design.respColors) state.design.respColors = {};
+  if (bg || fg) {
+    state.design.respColors[r] = { bg: bg || undefined, fg: fg || undefined };
+  }
+  renderResponsablesPanel();
+}
+
+function saveSingleRespColor() {
+  const r = document.getElementById("d_resp_target").value;
+  const bg = document.getElementById("d_resp_bg").value.trim();
+  const fg = document.getElementById("d_resp_fg").value.trim();
+  if (!state.design.respColors) state.design.respColors = {};
+  if (bg || fg) {
+    state.design.respColors[r] = { bg: bg || undefined, fg: fg || undefined };
+  } else {
+    delete state.design.respColors[r];
+  }
+  persistState();
+  renderResponsablesPanel();
+  showToast("respSavedToast", `✓ Guardado para ${r}`);
+}
+
+function resetSingleRespColor() {
+  const r = document.getElementById("d_resp_target").value;
+  if (state.design.respColors && state.design.respColors[r]) {
+    delete state.design.respColors[r];
+  }
+  document.getElementById("d_resp_bg").value = "";
+  document.getElementById("d_resp_fg").value = "";
+  document.getElementById("picker_resp_bg").value = "#ef4444";
+  document.getElementById("picker_resp_fg").value = "#ffffff";
+  persistState();
+  renderResponsablesPanel();
+  showToast("respSavedToast", "✓ Color propio restablecido");
+}
+
+function applyRainbowToResponsables() {
+  if (!state.design.respColors) state.design.respColors = {};
+  state.responsables.forEach((r, idx) => {
+    const pair = RAINBOW_PAIRS[idx % RAINBOW_PAIRS.length];
+    state.design.respColors[r] = { bg: pair.bg, fg: pair.fg };
+  });
+  persistState();
+  loadRespColorFields();
+  renderResponsablesPanel();
+  showToast("respSavedToast", "✓ Colores vivos guardados en todos");
+}
+
+function syncDesignInputsFromState() {
+  document.getElementById("d_bg").value = state.design.bg;
+  document.getElementById("d_card").value = state.design.card;
+  document.getElementById("d_text").value = state.design.text;
+  document.getElementById("d_btn_bg").value = state.design.btnBg;
+  document.getElementById("d_btn_text").value = state.design.btnText;
+  document.getElementById("d_font").value = state.design.font;
+
+  document.getElementById("picker_bg").value = normalizeHex(state.design.bg, "#f1f5f9");
+  document.getElementById("picker_card").value = normalizeHex(state.design.card, "#ffffff");
+  document.getElementById("picker_text").value = normalizeHex(state.design.text, "#0f172a");
+  document.getElementById("picker_btn_bg").value = normalizeHex(state.design.btnBg, "#ffffff");
+  document.getElementById("picker_btn_text").value = normalizeHex(state.design.btnText, "#1e293b");
+}
+
+function getExpectedPassword() {
+  const saved = (state.security && typeof state.security.password === "string") ? state.security.password.trim() : "";
+  return saved || "1234";
+}
+
+function verifyPasswordPrompt(labelText) {
+  const expected = getExpectedPassword();
+  while (true) {
+    const entered = prompt(`${labelText}\nIngresa la contraseña:`);
+    if (entered === null) return false;
+    if (entered.trim() === expected) return true;
+    const retry = confirm("Contraseña incorrecta.\n\n¿Deseas intentar nuevamente?\n(Pulsa Cancelar si olvidaste tu clave para restablecerla)");
+    if (!retry) {
+      const recovery = prompt("Recuperación de contraseña:\nEscribe una NUEVA contraseña para establecerla ahora:");
+      if (recovery && recovery.trim()) {
+        state.security.password = recovery.trim();
+        persistState();
+        alert("Nueva contraseña establecida correctamente. Ya puedes continuar.");
+        return true;
+      }
+      return false;
+    }
+  }
+}
+
+function changePasswordWithOld() {
+  const expected = getExpectedPassword();
+  const oldPass = prompt("Cambiar contraseña:\nEscribe la contraseña ANTIGUA:");
+  if (oldPass === null) return;
+  if (oldPass.trim() !== expected) {
+    alert("La contraseña antigua no coincide. Si la olvidaste, usa el botón 'Restablecer Clave'.");
+    return;
+  }
+  const nextPass = prompt("Escribe la NUEVA contraseña:");
+  if (nextPass === null) return;
+  const cleanNext = nextPass.trim();
+  if (!cleanNext) {
+    alert("La nueva contraseña no puede estar vacía.");
+    return;
+  }
+  state.security.password = cleanNext;
+  persistState();
+  refreshPasswordStatusLabel();
+  alert("Contraseña cambiada correctamente.");
+}
+
+function resetPasswordDirect() {
+  if (!confirm("¿Restablecer la contraseña olvidada?\nSe restablecerá a la clave por defecto (1234) o podrás escribir una nueva.")) return;
+  const customNew = prompt("Escribe una nueva contraseña (o deja vacío para usar 1234):");
+  if (customNew === null) return;
+  state.security.password = customNew.trim();
+  persistState();
+  refreshPasswordStatusLabel();
+  alert(state.security.password ? "Contraseña restablecida con tu nueva clave." : "Contraseña restablecida a 1234.");
+}
+
+function refreshPasswordStatusLabel() {
+  const el = document.getElementById("d_pass_status");
+  if (!el) return;
+  const hasCustom = Boolean(state.security && state.security.password && state.security.password.trim());
+  el.value = hasCustom
+    ? "Contraseña personalizada activa"
+    : "Clave por defecto activa (1234)";
+}
+
+function openDesignModal() {
+  if (state.security.locked.design) {
+    if (!verifyPasswordPrompt("Ventana Diseño y Colores protegida.")) return;
+  }
+  syncDesignInputsFromState();
+  buildChipRow("chips_bg", "d_bg", "picker_bg");
+  buildChipRow("chips_card", "d_card", "picker_card");
+  buildChipRow("chips_text", "d_text", "picker_text");
+  buildChipRow("chips_btn", "d_btn_bg", "picker_btn_bg");
+  buildChipRow("chips_btn_text", "d_btn_text", "picker_btn_text");
+  buildChipRow("chips_resp_bg", "d_resp_bg", "picker_resp_bg");
+  populateRespColorSelect();
+
+  document.getElementById("d_old_pass").value = "";
+  document.getElementById("d_pass").value = "";
+  refreshPasswordStatusLabel();
+  document.getElementById("lock_bells").checked = Boolean(state.security.locked.bells);
+  document.getElementById("lock_recipes").checked = Boolean(state.security.locked.recipes);
+  document.getElementById("lock_restore").checked = Boolean(state.security.locked.restore);
+  document.getElementById("lock_design").checked = Boolean(state.security.locked.design);
+  document.getElementById("designModal").classList.add("open");
+}
+
+function setOrChangePassword() {
+  const oldInput = document.getElementById("d_old_pass");
+  const newInput = document.getElementById("d_pass");
+  const oldVal = (oldInput ? oldInput.value : "").trim();
+  const cleanPass = (newInput.value || "").trim();
+
+  if (oldVal !== getExpectedPassword()) {
+    alert("Ingresa correctamente la contraseña antigua para cambiarla.");
+    if (oldInput) oldInput.focus();
+    return;
+  }
+  if (!cleanPass) {
+    alert("Escribe la nueva contraseña.");
+    newInput.focus();
+    return;
+  }
+  state.security.password = cleanPass;
+  if (oldInput) oldInput.value = "";
+  newInput.value = "";
+  refreshPasswordStatusLabel();
+  persistState();
+  showToast("passSavedToast", "✓ Contraseña cambiada");
+}
+
+function resetPasswordToDefault() {
+  state.security.password = "";
+  const oldInput = document.getElementById("d_old_pass");
+  if (oldInput) oldInput.value = "";
+  document.getElementById("d_pass").value = "";
+  refreshPasswordStatusLabel();
+  persistState();
+  showToast("passSavedToast", "✓ Contraseña restablecida a 1234");
+}
+
+function applyPresetTheme(bg, card, text, btnBg, btnText) {
+  state.design = {
+    ...state.design,
+    bg,
+    card,
+    text,
+    btnBg,
+    btnText
+  };
+  syncDesignInputsFromState();
+  applyDesignToDOM();
+  persistState();
+  showToast("designSavedToast", "✓ Estilo guardado");
+}
+
+function previewDesign() {
+  const root = document.documentElement;
+  root.style.setProperty("--bg", document.getElementById("d_bg").value.trim() || DEFAULT_DESIGN.bg);
+  root.style.setProperty("--card", document.getElementById("d_card").value.trim() || DEFAULT_DESIGN.card);
+  root.style.setProperty("--text", document.getElementById("d_text").value.trim() || DEFAULT_DESIGN.text);
+  root.style.setProperty("--btn-bg", document.getElementById("d_btn_bg").value.trim() || DEFAULT_DESIGN.btnBg);
+  root.style.setProperty("--btn-text", document.getElementById("d_btn_text").value.trim() || DEFAULT_DESIGN.btnText);
+  root.style.setProperty("--font-family", document.getElementById("d_font").value);
+}
+
+function saveDesignSettings() {
+  state.design = {
+    bg: document.getElementById("d_bg").value.trim() || DEFAULT_DESIGN.bg,
+    card: document.getElementById("d_card").value.trim() || DEFAULT_DESIGN.card,
+    text: document.getElementById("d_text").value.trim() || DEFAULT_DESIGN.text,
+    btnBg: document.getElementById("d_btn_bg").value.trim() || DEFAULT_DESIGN.btnBg,
+    btnText: document.getElementById("d_btn_text").value.trim() || DEFAULT_DESIGN.btnText,
+    font: document.getElementById("d_font").value,
+    respColors: state.design.respColors || {}
+  };
+  applyDesignToDOM();
+  persistState();
+  showToast("designSavedToast", "✓ Diseño guardado");
+}
+
+function resetDesignSettings() {
+  state.design = { ...DEFAULT_DESIGN, respColors: {} };
+  syncDesignInputsFromState();
+  loadRespColorFields();
+  applyDesignToDOM();
+  persistState();
+  showToast("designSavedToast", "✓ Estándar claro restablecido");
+}
+
+function saveSecuritySettings() {
+  const newPass = document.getElementById("d_pass").value.trim();
+  if (newPass) {
+    state.security.password = newPass;
+  }
+  state.security.locked = {
+    bells: document.getElementById("lock_bells").checked,
+    recipes: document.getElementById("lock_recipes").checked,
+    restore: document.getElementById("lock_restore").checked,
+    design: document.getElementById("lock_design").checked
+  };
+  document.getElementById("d_pass").value = "";
+  refreshPasswordStatusLabel();
+  persistState();
+  showToast("passSavedToast", "✓ Bloqueos y clave guardados");
+}
+
+function guardedAction(key, callback) {
+  if (state.security && state.security.locked && state.security.locked[key]) {
+    if (!verifyPasswordPrompt("Esta función está protegida.")) return;
+  }
+  callback();
+}
+
+function todayDdMmm() {
+  const months = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+  const now = new Date();
+  return `${now.getDate()}-${months[now.getMonth()]}`;
+}
+
+function initSimulador() {
+  loadSavedState();
+  applyDesignToDOM();
+  const dStr = todayDdMmm();
+  document.getElementById("copa_fecha").value = dStr;
+  document.getElementById("ala_fecha").value = dStr;
+  applyDateLockUI("copa");
+  applyDateLockUI("ala");
+
+  populateBellSelects();
+  populateSpecSelects();
+  populateGradeSelects();
+
+  document.getElementById("copa_tipo").value = "AL";
+  document.getElementById("copa_grado").value = "3.6";
+  document.getElementById("copa_base_mode").value = "P. SIN GOMA (G)";
+
+  document.getElementById("ala_tipo").value = "TO";
+  document.getElementById("ala_grado").value = "0.8";
+  document.getElementById("ala_base_mode").value = "P. SIN GOMA (G)";
+
+  buildSampleInputs("copa");
+  buildSampleInputs("ala");
+
+  onBaseModeChange("copa");
+  onBaseModeChange("ala");
+  onBellChange("copa");
+  onBellChange("ala");
+  onGradeChange("copa");
+  onGradeChange("ala");
+
+  renderResponsablesPanel();
+  renderResultsTables();
+  initSupabaseSync(false);
+}
+
+function populateSpecSelects() {
+  const pesos = Array.from(new Set(state.bells.map(b => Number(b.peso)).filter(n => !isNaN(n) && n > 0))).sort((a, b) => a - b);
+  const parts = Array.from(new Set(state.bells.map(b => Number(b.part)).filter(n => !isNaN(n) && n > 0))).sort((a, b) => b - a);
+  ["copa", "ala"].forEach(sec => {
+    const pSel = document.getElementById(`${sec}_peso_sel`);
+    if (pSel) {
+      const prev = pSel.value;
+      pSel.innerHTML = pesos.map(p => `<option value="${p}">${p}</option>`).join("");
+      if (prev && pesos.includes(Number(prev))) pSel.value = prev;
+    }
+    const ptSel = document.getElementById(`${sec}_part_sel`);
+    if (ptSel) {
+      const prevPt = ptSel.value;
+      ptSel.innerHTML = parts.map(pt => `<option value="${pt}">${pt}</option>`).join("");
+      if (prevPt && parts.includes(Number(prevPt))) ptSel.value = prevPt;
+    }
+  });
+}
+
+function updateSpecLabels(sec) {
+  const pVal = document.getElementById(`${sec}_peso_sel`).value || "";
+  const ptVal = document.getElementById(`${sec}_part_sel`).value || "";
+  const lp = document.getElementById(`${sec}_lbl_peso`);
+  const lpt = document.getElementById(`${sec}_lbl_part`);
+  if (lp) lp.textContent = pVal;
+  if (lpt) lpt.textContent = ptVal;
+}
+
+function onPesoChange(sec) {
+  const pVal = Number(document.getElementById(`${sec}_peso_sel`).value);
+  const match = state.bells.find(b => Number(b.peso) === pVal);
+  if (match) {
+    const ptSel = document.getElementById(`${sec}_part_sel`);
+    if (ptSel && Array.from(ptSel.options).some(o => Number(o.value) === Number(match.part))) {
+      ptSel.value = String(match.part);
+    }
+  }
+  for (let i = 1; i <= 4; i++) {
+    const baseInp = document.getElementById(`${sec}_b_${i}`);
+    if (baseInp && !baseInp.value && !isNaN(pVal) && pVal > 0) baseInp.placeholder = `${pVal}`;
+  }
+  updateSpecLabels(sec);
+}
+
+function onPartChange(sec) {
+  updateSpecLabels(sec);
+}
+
+function cyclePeso(sec) {
+  const sel = document.getElementById(`${sec}_peso_sel`);
+  if (!sel || !sel.options.length) return;
+  sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length;
+  onPesoChange(sec);
+}
+
+function cyclePart(sec) {
+  const sel = document.getElementById(`${sec}_part_sel`);
+  if (!sel || !sel.options.length) return;
+  sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length;
+  onPartChange(sec);
+}
+
+function populateBellSelects() {
+  ["copa", "ala"].forEach(sec => {
+    const sel = document.getElementById(`${sec}_tipo`);
+    const prev = sel.value;
+    sel.innerHTML = state.bells.map(b =>
+      `<option value="${b.code}">${b.code} (${b.name.toUpperCase()})</option>`
+    ).join("");
+    if (prev && state.bells.some(b => b.code === prev)) {
+      sel.value = prev;
+    }
+  });
+}
+
+function populateGradeSelects() {
+  ["copa", "ala"].forEach(sec => {
+    const sel = document.getElementById(`${sec}_grado`);
+    const prev = sel.value;
+    sel.innerHTML = RECIPES.map(r =>
+      `<option value="${r.val}">${r.lbl}</option>`
+    ).join("");
+    if (prev) sel.value = prev;
+  });
+}
+
+function onBellChange(sec) {
+  const code = document.getElementById(`${sec}_tipo`).value;
+  const bell = state.bells.find(b => b.code === code) || state.bells[0];
+  if (!bell) return;
+  const pSel = document.getElementById(`${sec}_peso_sel`);
+  const ptSel = document.getElementById(`${sec}_part_sel`);
+  if (pSel && Array.from(pSel.options).some(o => Number(o.value) === Number(bell.peso))) {
+    pSel.value = String(bell.peso);
+  }
+  if (ptSel && Array.from(ptSel.options).some(o => Number(o.value) === Number(bell.part))) {
+    ptSel.value = String(bell.part);
+  }
+  for (let i = 1; i <= 4; i++) {
+    const baseInp = document.getElementById(`${sec}_b_${i}`);
+    if (baseInp && !baseInp.value) {
+      baseInp.placeholder = `${bell.peso}`;
+    }
+  }
+  updateSpecLabels(sec);
+}
+
+function onGradeChange(sec) {
+  const gVal = document.getElementById(`${sec}_grado`).value;
+  const rec = RECIPES.find(r => r.val === gVal) || RECIPES[0];
+  const adit = parseFloat(rec.val) <= 1.9
+    ? "Disp 0.004000 + Asup 0.030000"
+    : "Antiesp. 0.002000";
+  document.getElementById(`${sec}_recipe_strip`).innerHTML =
+    `🧪 Goma: <span class="mono">${rec.qty}</span> Lt/Lt · <span style="color:#475569;">${adit}</span>`;
+}
+
+function onBaseModeChange(sec) {
+  const mode = document.getElementById(`${sec}_base_mode`).value;
+  const shortCol = mode.replace(" (G)", "").replace("P. ", "P.");
+  document.getElementById(`${sec}_tbl_base_col`).textContent = shortCol;
+  for (let i = 1; i <= 4; i++) {
+    const inp = document.getElementById(`${sec}_b_${i}`);
+    if (inp) inp.title = mode;
+  }
+  renderResultsTables();
+}
+
+function syncEstado(sec) {
+  const val = document.getElementById(`${sec}_estado`).value;
+  for (let i = 1; i <= 4; i++) {
+    const rowEst = document.getElementById(`${sec}_st_${i}`);
+    if (rowEst) rowEst.value = val;
+  }
+}
+
+function buildSampleInputs(sec) {
+  const host = document.getElementById(`${sec}_samples_list`);
+  let html = "";
+  for (let i = 1; i <= 4; i++) {
+    html += `
+      <div class="s-row">
+        <div class="center-col"><span class="idx-badge">${i}</span></div>
+        <input type="number" step="0.1" class="s-input in-base" id="${sec}_b_${i}" placeholder="0"
+               oninput="calcRow('${sec}', ${i})" onkeydown="arrowNav(event, '${sec}', ${i}, 'b')">
+        <input type="number" step="0.1" class="s-input in-second" id="${sec}_s_${i}" placeholder="0"
+               oninput="calcRow('${sec}', ${i})" onkeydown="arrowNav(event, '${sec}', ${i}, 's')">
+        <div class="pill-abs" id="${sec}_abs_${i}">0 g</div>
+        <div class="pill-pct" id="${sec}_pct_${i}">0.00%</div>
+        <input type="hidden" id="${sec}_st_${i}" value="H">
+      </div>
+    `;
+  }
+  host.innerHTML = html;
+  syncEstado(sec);
+}
+
+const FORM_NAV_ORDER = ["hr", "pedido", "tipo", "grado", "peso", "part", "estado"];
+
+function getFormNavElement(sec, key) {
+  const map = {
+    hr: `${sec}_hr`,
+    pedido: `${sec}_pedido`,
+    tipo: `${sec}_tipo`,
+    grado: `${sec}_grado`,
+    peso: `${sec}_peso_sel`,
+    part: `${sec}_part_sel`,
+    estado: `${sec}_estado`
+  };
+  return document.getElementById(map[key]);
+}
+
+function formFieldNav(e, sec, key) {
+  const idx = FORM_NAV_ORDER.indexOf(key);
+  if (idx === -1) return;
+  const el = e.currentTarget;
+  const isSelect = el && el.tagName === "SELECT";
+
+  if (e.key === "ArrowDown") {
+    if (isSelect && !e.altKey) return;
+    e.preventDefault();
+    if (idx < FORM_NAV_ORDER.length - 1) {
+      const nextEl = getFormNavElement(sec, FORM_NAV_ORDER[idx + 1]);
+      if (nextEl) {
+        nextEl.focus();
+        if (typeof nextEl.select === "function") nextEl.select();
+      }
+    } else {
+      focusSampleField(sec, 1, "b");
+    }
+  } else if (e.key === "ArrowUp") {
+    if (isSelect && !e.altKey) return;
+    e.preventDefault();
+    if (idx > 0) {
+      const prevEl = getFormNavElement(sec, FORM_NAV_ORDER[idx - 1]);
+      if (prevEl) {
+        prevEl.focus();
+        if (typeof prevEl.select === "function") prevEl.select();
+      }
+    }
+  }
+}
+
+function focusSampleField(sec, rowIdx, colKey) {
+  const el = document.getElementById(`${sec}_${colKey}_${rowIdx}`);
+  if (el) {
+    el.focus();
+    if (typeof el.select === "function") el.select();
+  }
+}
+
+function arrowNav(e, sec, idx, col) {
+  if (e.key === "ArrowUp") {
+    e.preventDefault();
+    if (idx > 1) focusSampleField(sec, idx - 1, col);
+    else {
+      const lastCtrl = getFormNavElement(sec, FORM_NAV_ORDER[FORM_NAV_ORDER.length - 1]);
+      if (lastCtrl) lastCtrl.focus();
+    }
+  } else if (e.key === "ArrowDown") {
+    e.preventDefault();
+    if (idx < 4) focusSampleField(sec, idx + 1, col);
+  } else if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    if (col === "s") focusSampleField(sec, idx, "b");
+    else if (idx > 1) focusSampleField(sec, idx - 1, "s");
+  } else if (e.key === "ArrowRight") {
+    e.preventDefault();
+    if (col === "b") focusSampleField(sec, idx, "s");
+    else if (idx < 4) focusSampleField(sec, idx + 1, "b");
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    if (col === "b") focusSampleField(sec, idx, "s");
+    else if (idx < 4) focusSampleField(sec, idx + 1, "b");
+    else saveBatch(sec);
+  }
+}
+
+function calcRow(sec, i) {
+  const baseVal = parseFloat(document.getElementById(`${sec}_b_${i}`).value);
+  const secVal = parseFloat(document.getElementById(`${sec}_s_${i}`).value);
+  const absEl = document.getElementById(`${sec}_abs_${i}`);
+  const pctEl = document.getElementById(`${sec}_pct_${i}`);
+
+  if (!isNaN(baseVal) && !isNaN(secVal) && baseVal > 0) {
+    const diffG = Math.round((baseVal - secVal) * 10) / 10;
+    const pct = ((secVal - baseVal) / baseVal) * 100;
+    absEl.textContent = `${diffG} g`;
+    pctEl.textContent = `${pct.toFixed(2)}%`;
+  } else {
+    absEl.textContent = "0 g";
+    pctEl.textContent = "0.00%";
+  }
+  updatePromBar(sec);
+}
+
+function updatePromBar(sec) {
+  let gList = [], pList = [];
+  for (let i = 1; i <= 4; i++) {
+    const b = parseFloat(document.getElementById(`${sec}_b_${i}`).value);
+    const s = parseFloat(document.getElementById(`${sec}_s_${i}`).value);
+    if (!isNaN(b) && !isNaN(s) && b > 0) {
+      gList.push(b - s);
+      pList.push(((s - b) / b) * 100);
+    }
+  }
+  const cntEl = document.getElementById(`${sec}_m_cnt`);
+  const gEl = document.getElementById(`${sec}_p_g`);
+  const pEl = document.getElementById(`${sec}_p_pct`);
+
+  cntEl.textContent = `${gList.length}/4`;
+  if (gList.length > 0) {
+    const avgG = gList.reduce((a, x) => a + x, 0) / gList.length;
+    const avgP = pList.reduce((a, x) => a + x, 0) / pList.length;
+    gEl.textContent = `${Math.round(avgG * 10) / 10} g`;
+    pEl.textContent = `${avgP.toFixed(2)}%`;
+  } else {
+    gEl.textContent = "0 g";
+    pEl.textContent = "0.00%";
+  }
+}
+
+function clearFormSamples(sec) {
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById(`${sec}_b_${i}`).value = "";
+    document.getElementById(`${sec}_s_${i}`).value = "";
+    document.getElementById(`${sec}_abs_${i}`).textContent = "0 g";
+    document.getElementById(`${sec}_pct_${i}`).textContent = "0.00%";
+  }
+  updatePromBar(sec);
+}
+
+function copyHeader(fromSec, toSec) {
+  document.getElementById(`${toSec}_fecha`).value = document.getElementById(`${fromSec}_fecha`).value;
+  document.getElementById(`${toSec}_hr`).value = document.getElementById(`${fromSec}_hr`).value;
+  document.getElementById(`${toSec}_pedido`).value = document.getElementById(`${fromSec}_pedido`).value;
+  document.getElementById(`${toSec}_tipo`).value = document.getElementById(`${fromSec}_tipo`).value;
+  document.getElementById(`${toSec}_peso_sel`).value = document.getElementById(`${fromSec}_peso_sel`).value;
+  document.getElementById(`${toSec}_part_sel`).value = document.getElementById(`${fromSec}_part_sel`).value;
+  document.getElementById(`${toSec}_grado`).value = document.getElementById(`${fromSec}_grado`).value;
+  document.getElementById(`${toSec}_estado`).value = document.getElementById(`${fromSec}_estado`).value;
+  document.getElementById(`${toSec}_base_mode`).value = document.getElementById(`${fromSec}_base_mode`).value;
+  onBellChange(toSec);
+  onGradeChange(toSec);
+  onBaseModeChange(toSec);
+  syncEstado(toSec);
+  renderResultsTables();
+}
+
+function toggleProdHub(sec) {
+  state.prodOpen[sec] = !state.prodOpen[sec];
+  if (!state.openFolder[sec]) {
+    state.openFolder[sec] = state.saveFolder[sec] || (state.folders.includes("Diciembre") ? "Diciembre" : state.folders[0]);
+  }
+  persistState();
+  renderResultsTables();
+}
+
+function onBarYearChange(sec) {
+  const ySel = document.getElementById(`${sec}_bar_year`);
+  if (!ySel) return;
+  state.openYear[sec] = ySel.value;
+  state.selectedDate[sec] = "ALL";
+  persistState();
+  renderResultsTables();
+}
+
+function onBarMonthChange(sec) {
+  const mSel = document.getElementById(`${sec}_bar_month`);
+  if (!mSel) return;
+  const fName = mSel.value;
+  state.saveFolder[sec] = fName;
+  state.openFolder[sec] = fName;
+  state.selectedDate[sec] = "ALL";
+  if (!state.openYear[sec]) {
+    state.openYear[sec] = state.years.includes("2026") ? "2026" : state.years[0];
+  }
+  persistState();
+  renderResultsTables();
+}
+
+function onBarDateChange(sec) {
+  const dSel = document.getElementById(`${sec}_bar_date`);
+  if (!dSel) return;
+  state.selectedDate[sec] = dSel.value || "ALL";
+  persistState();
+  renderResultsTables();
+}
+
+function createFolder(sec) {
+  const name = prompt("Nombre del nuevo mes o carpeta en Producción (ej. Enero, Diciembre):");
+  if (!name || !name.trim()) return;
+  const clean = name.trim();
+  if (!state.folders.includes(clean)) {
+    state.folders.push(clean);
+  }
+  const targetYear = state.openYear[sec] || "2026";
+  if (!state.years.includes(targetYear)) {
+    state.years.push(targetYear);
+    state.years.sort();
+  }
+  state.prodOpen[sec] = true;
+  state.openYear[sec] = targetYear;
+  state.saveFolder[sec] = clean;
+  state.openFolder[sec] = clean;
+  state.selectedDate[sec] = "ALL";
+  ensureFoldersAndRecords();
+  persistState();
+  renderResultsTables();
+}
+
+function closeFolderDrawer(sec) {
+  state.prodOpen[sec] = false;
+  persistState();
+  renderResultsTables();
+}
+
+function saveBatch(sec) {
+  if (sec !== "copa" && sec !== "ala") return;
+  const fecha = document.getElementById(`${sec}_fecha`).value.trim() || todayDdMmm();
+  const hrInput = document.getElementById(`${sec}_hr`);
+  const pedidoInput = document.getElementById(`${sec}_pedido`);
+  const hr = hrInput.value.trim();
+  const pedido = pedidoInput ? pedidoInput.value.trim() : "";
+  const tipo = document.getElementById(`${sec}_tipo`).value;
+  const pesoCamp = Number(document.getElementById(`${sec}_peso_sel`).value) || 0;
+  const partidas = Number(document.getElementById(`${sec}_part_sel`).value) || 0;
+  const grado = document.getElementById(`${sec}_grado`).value;
+  const estado = document.getElementById(`${sec}_estado`).value;
+  const baseMode = document.getElementById(`${sec}_base_mode`).value;
+
+  const inferredMonth = inferMonthFromFecha(fecha);
+  const folder = inferredMonth
+    || state.saveFolder[sec]
+    || (state.folders.includes("Diciembre") ? "Diciembre" : state.folders[0]);
+  if (!state.folders.includes(folder)) {
+    state.folders.push(folder);
+  }
+
+  const anio = state.openYear[sec] || "2026";
+  if (!state.years.includes(anio)) {
+    state.years.push(anio);
+    state.years.sort();
+  }
+
+  if (!hr) {
+    alert("Ingresa la Hoja de Ruta (HR).");
+    hrInput.focus();
+    return;
+  }
+
+  const samples = [];
+  for (let i = 1; i <= 4; i++) {
+    const b = parseFloat(document.getElementById(`${sec}_b_${i}`).value);
+    const s = parseFloat(document.getElementById(`${sec}_s_${i}`).value);
+    if (!isNaN(b) && !isNaN(s) && b > 0) {
+      const absG = Math.round((b - s) * 10) / 10;
+      const pct = ((s - b) / b) * 100;
+      samples.push({ num: i, base: b, second: s, absG, pct, estado });
+    }
+  }
+
+  if (!samples.length) {
+    alert("Ingresa al menos una muestra con peso base y peso final.");
+    return;
+  }
+
+  const secTitle = sec === "copa" ? "ABSORCIÓN COPA" : "ABSORCIÓN ALA";
+  const existingSecList = (state.records[state.activeResp] && state.records[state.activeResp][sec]) || [];
+  const isRepeatedHr = existingSecList.some(b => String(b.hr || "").trim().toLowerCase() === hr.toLowerCase());
+  let isReproceso = false;
+
+  if (isRepeatedHr) {
+    const repConfirm = confirm(
+      `⚠️ SE REPITE EL NÚMERO DE HOJA DE RUTA\n\n` +
+      `• Responsable: ${state.activeResp}\n` +
+      `• Sección: ${secTitle}\n` +
+      `• Hoja de Ruta (HR): ${hr}\n\n` +
+      `Este número ya está registrado en ${secTitle} de ${state.activeResp}.\n` +
+      `¿Aceptas guardar esta partida como REPROCESO para cambiarla de color e identificarla?`
+    );
+    if (!repConfirm) {
+      hrInput.focus();
+      hrInput.select();
+      return;
+    }
+    isReproceso = true;
+  }
+
+  const avgG = (samples.reduce((a, x) => a + x.absG, 0) / samples.length).toFixed(1);
+  const avgPct = (samples.reduce((a, x) => a + x.pct, 0) / samples.length).toFixed(2);
+  const confirmMsg =
+    `Confirmación de guardado — ${secTitle}${isReproceso ? " [REPROCESO]" : ""}\n\n` +
+    `• Responsable: ${state.activeResp}\n` +
+    `• Fecha: ${fecha} (${anio} · ${folder})\n` +
+    `• HR: ${hr}${isReproceso ? " (REPROCESO)" : ""}${pedido ? ` · Pedido: ${pedido}` : ""}\n` +
+    `• Tipo / Grado / Estado: ${tipo} · Grado ${grado} · ${estado}\n` +
+    `• Muestras: ${samples.length}/4 · Promedio: ${avgG} g (${avgPct}%)\n\n` +
+    `¿Confirmas que los datos están correctos para guardar?`;
+
+  if (!confirm(confirmMsg)) {
+    return;
+  }
+
+  const batch = {
+    id: Date.now() + Math.random(),
+    sec,
+    folder,
+    anio,
+    fecha,
+    hr,
+    pedido,
+    reproceso: isReproceso,
+    tipo,
+    pesoCamp,
+    partidas,
+    grado,
+    estado,
+    baseMode,
+    samples
+  };
+
+  if (!state.records[state.activeResp]) {
+    state.records[state.activeResp] = { copa: [], ala: [] };
+  }
+  state.records[state.activeResp][sec].push(batch);
+  state.records[state.activeResp][sec] = deduplicateBatchList(state.records[state.activeResp][sec], sec);
+  state.saveFolder[sec] = folder;
+  state.openFolder[sec] = folder;
+  state.openYear[sec] = anio;
+  state.selectedDate[sec] = "ALL";
+  state.prodOpen[sec] = true;
+  persistState();
+  hrInput.value = "";
+  if (pedidoInput) pedidoInput.value = "";
+  clearFormSamples(sec);
+  renderResponsablesPanel();
+  renderResultsTables();
+}
+
+function recalcSampleMetrics(sample) {
+  const b = parseDecimal(sample.base);
+  const s = parseDecimal(sample.second);
+  if (!isNaN(b) && !isNaN(s) && b > 0) {
+    sample.base = b;
+    sample.second = s;
+    sample.absG = Math.round((b - s) * 10) / 10;
+    sample.pct = ((s - b) / b) * 100;
+  }
+}
+
+function editBatchFieldProtected(sec, batchId, fieldKey, sampleIdx, ev) {
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  const list = (state.records[state.activeResp] && state.records[state.activeResp][sec]) || [];
+  const batch = list.find(b => b.id === batchId);
+  if (!batch) return;
+  const sample = (Array.isArray(batch.samples) && sampleIdx !== null && sampleIdx !== undefined)
+    ? batch.samples[sampleIdx]
+    : null;
+
+  const prompts = {
+    fecha: {
+      msg: `Cambiar FECHA (HR: ${batch.hr || "—"}):\nValor actual: ${batch.fecha}\n\nEscribe la nueva fecha (ej. 8-dic o 9-dic):`,
+      current: batch.fecha
+    },
+    hr: {
+      msg: `Cambiar HR (Hoja de Ruta):\nValor actual: ${batch.hr}`,
+      current: batch.hr
+    },
+    pedido: {
+      msg: `Cambiar PEDIDO:\nValor actual: ${batch.pedido || ""}`,
+      current: String(batch.pedido || "")
+    },
+    tipo: {
+      msg: `Cambiar TIPO de campana (ej. TO, AL, DA, TX):\nValor actual: ${batch.tipo}`,
+      current: batch.tipo
+    },
+    peso: {
+      msg: `Cambiar PESO campana (g):\nValor actual: ${batch.pesoCamp || 0}`,
+      current: String(batch.pesoCamp || 0)
+    },
+    partidas: {
+      msg: `Cambiar PARTIDAS:\nValor actual: ${batch.partidas || 0}`,
+      current: String(batch.partidas || 0)
+    },
+    base: {
+      msg: `Cambiar P. SIN GOMA / Peso Base (g) — Muestra #${sample ? sample.num : (sampleIdx + 1)}:\nValor actual: ${sample ? sample.base : ""}`,
+      current: sample ? String(sample.base) : ""
+    },
+    condicion: {
+      msg: `Cambiar CONDICIÓN (ej. P. SIN GOMA, P. CON GOMA ALA, P. CON GOMA COPA, P. CON GOMA):\nValor actual: ${formatCondLabel(batch.baseMode)}`,
+      current: formatCondLabel(batch.baseMode)
+    },
+    grado: {
+      msg: `Cambiar GRADO de goma (ej. 0.8, 3.6):\nValor actual: ${batch.grado}`,
+      current: String(batch.grado || "")
+    },
+    second: {
+      msg: `Cambiar ${sec === "copa" ? "P. ENGO" : "P. REF"} (g) — Muestra #${sample ? sample.num : (sampleIdx + 1)}:\nValor actual: ${sample ? sample.second : ""}`,
+      current: sample ? String(sample.second) : ""
+    },
+    estado: {
+      msg: `Cambiar ESTADO (H o S):\nValor actual: ${sample ? (sample.estado || batch.estado) : batch.estado}`,
+      current: sample ? (sample.estado || batch.estado || "H") : (batch.estado || "H")
+    }
+  };
+
+  const cfg = prompts[fieldKey];
+  if (!cfg) return;
+
+  if (fieldKey !== "pedido") {
+    if (!verifyPasswordPrompt("Para editar este dato guardado se requiere contraseña.")) {
+      return;
+    }
+  }
+
+  const nextVal = prompt(cfg.msg, cfg.current);
+  if (nextVal === null) return;
+  const clean = String(nextVal).trim();
+  if (!clean && fieldKey !== "pedido") {
+    alert("El valor no puede estar vacío.");
+    return;
+  }
+
+  if (fieldKey === "fecha") {
+    batch.fecha = clean;
+    const inf = inferMonthFromFecha(clean);
+    if (inf) {
+      batch.folder = inf;
+      if (!state.folders.includes(inf)) state.folders.push(inf);
+    }
+    state.records[state.activeResp][sec] = sortBatchListChronologically(list);
+  } else if (fieldKey === "hr") {
+    batch.hr = clean;
+  } else if (fieldKey === "pedido") {
+    batch.pedido = clean;
+  } else if (fieldKey === "tipo") {
+    const codeUp = clean.toUpperCase();
+    batch.tipo = codeUp;
+    const bellMatch = state.bells.find(b => b.code.toUpperCase() === codeUp);
+    if (bellMatch && !batch.pesoCamp) batch.pesoCamp = bellMatch.peso;
+    if (bellMatch && !batch.partidas) batch.partidas = bellMatch.part;
+  } else if (fieldKey === "peso") {
+    const pNum = parseDecimal(clean);
+    if (isNaN(pNum) || pNum < 0) {
+      alert("Ingresa un peso válido.");
+      return;
+    }
+    batch.pesoCamp = pNum;
+  } else if (fieldKey === "partidas") {
+    const ptNum = parseInt(clean.replace(",", "."), 10);
+    if (isNaN(ptNum) || ptNum < 0) {
+      alert("Ingresa un número de partidas válido.");
+      return;
+    }
+    batch.partidas = ptNum;
+  } else if (fieldKey === "base" && sample) {
+    const bNum = parseDecimal(clean);
+    if (isNaN(bNum) || bNum <= 0) {
+      alert("Ingresa un peso base válido mayor que 0.");
+      return;
+    }
+    sample.base = bNum;
+    recalcSampleMetrics(sample);
+  } else if (fieldKey === "condicion") {
+    const upperC = clean.toUpperCase();
+    batch.baseMode = upperC.endsWith("(G)") ? upperC : `${upperC} (G)`;
+  } else if (fieldKey === "grado") {
+    batch.grado = clean.replace(",", ".");
+  } else if (fieldKey === "second" && sample) {
+    const sNum = parseDecimal(clean);
+    if (isNaN(sNum) || sNum < 0) {
+      alert("Ingresa un peso válido.");
+      return;
+    }
+    sample.second = sNum;
+    recalcSampleMetrics(sample);
+  } else if (fieldKey === "estado") {
+    const stUp = clean.toUpperCase();
+    batch.estado = stUp;
+    if (sample) sample.estado = stUp;
+  }
+
+  persistState();
+  renderResponsablesPanel();
+  renderResultsTables();
+}
+
+function deleteBatch(sec, batchId) {
+  if (!verifyPasswordPrompt("Para borrar este registro guardado se requiere contraseña.")) {
+    return;
+  }
+  state.records[state.activeResp][sec] = state.records[state.activeResp][sec].filter(b => b.id !== batchId);
+  persistState();
+  renderResponsablesPanel();
+  renderResultsTables();
+}
+
+function countRespSamples(resp, sec) {
+  const list = (state.records[resp] && state.records[resp][sec]) || [];
+  return list.reduce((sum, b) => sum + ((b.samples && b.samples.length) || 0), 0);
+}
+
+function startInlineRespEdit(respName, ev) {
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+  if (state.security && state.security.locked && state.security.locked.design) {
+    if (!verifyPasswordPrompt("Desbloquea con contraseña para corregir el nombre del responsable.")) return;
+  }
+  inlineEditingRespName = respName;
+  renderResponsablesPanel();
+  setTimeout(() => {
+    const inp = document.getElementById("respInlineEditInput");
+    if (inp) {
+      inp.focus();
+      inp.select();
+    }
+  }, 0);
+}
+
+function commitInlineRespEdit(oldName, newValue) {
+  inlineEditingRespName = null;
+  const clean = normalizeRespName(newValue);
+  if (!clean || clean === oldName) {
+    renderResponsablesPanel();
+    return;
+  }
+  applyRespNameChange(oldName, clean);
+}
+
+function applyRespNameChange(oldName, clean) {
+  const idx = state.responsables.indexOf(oldName);
+  if (idx !== -1) state.responsables[idx] = clean;
+  else if (!state.responsables.includes(clean)) state.responsables.push(clean);
+
+  const existingTarget = state.records[clean] || { copa: [], ala: [] };
+  const oldRec = state.records[oldName] || { copa: [], ala: [] };
+  state.records[clean] = {
+    copa: deduplicateBatchList([...(existingTarget.copa || []), ...(oldRec.copa || [])], "copa"),
+    ala: deduplicateBatchList([...(existingTarget.ala || []), ...(oldRec.ala || [])], "ala")
+  };
+  if (oldName !== clean) delete state.records[oldName];
+
+  if (state.design.respColors && state.design.respColors[oldName]) {
+    state.design.respColors[clean] = state.design.respColors[oldName];
+    if (oldName !== clean) delete state.design.respColors[oldName];
+  }
+  if (state.activeResp === oldName) state.activeResp = clean;
+
+  ensureFoldersAndRecords();
+  persistState();
+  renderResponsablesPanel();
+  renderResultsTables();
+}
+
+function renderResponsablesPanel() {
+  const pillsHost = document.getElementById("respPillsContainer");
+  const respColors = (state.design && state.design.respColors) || {};
+  pillsHost.innerHTML = state.responsables.map((r, idx) => {
+    const totalSamples = countRespSamples(r, "copa") + countRespSamples(r, "ala");
+    const isActive = r === state.activeResp;
+    const custom = respColors[r] || {};
+    const bg = custom.bg || (isActive ? "#1d4ed8" : "#f8fafc");
+    const fg = custom.fg || (isActive ? "#ffffff" : "#334155");
+    const borderCol = custom.bg || (isActive ? "#1d4ed8" : "#cbd5e1");
+    const cls = isActive ? "resp-pill active" : "resp-pill";
+
+    if (inlineEditingRespName === r) {
+      return `<input type="text" id="respInlineEditInput" class="resp-inline-edit" data-idx="${idx}" value="${escXml(r)}"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();commitInlineRespEdit(state.responsables[${idx}], this.value);}else if(event.key==='Escape'){inlineEditingRespName=null;renderResponsablesPanel();}"
+        onblur="commitInlineRespEdit(state.responsables[${idx}], this.value)">`;
+    }
+
+    return `<button type="button" class="${cls}" style="background:${bg};color:${fg};border-color:${borderCol};"
+      title="Clic para seleccionar · Doble o triple clic para corregir nombre"
+      onclick="selectResponsible(state.responsables[${idx}])"
+      ondblclick="startInlineRespEdit(state.responsables[${idx}], event)">${escXml(r)} <span class="pill-count">${totalSamples}</span></button>`;
+  }).join("");
+
+  const cSamples = countRespSamples(state.activeResp, "copa");
+  const aSamples = countRespSamples(state.activeResp, "ala");
+  document.getElementById("activeBannerText").innerHTML =
+    `Planilla activa: <strong>${escXml(state.activeResp)}</strong> <span style="color:#64748b;">(${cSamples} muestras Copa · ${aSamples} muestras Ala)</span>`;
+}
+
+function selectResponsible(name) {
+  state.activeResp = name;
+  ensureFoldersAndRecords();
+  persistState();
+  renderResponsablesPanel();
+  renderResultsTables();
+}
+
+function addResponsible() {
+  const name = prompt("Nombre y apellido del responsable de turno:");
+  if (!name || !name.trim()) return;
+  const clean = normalizeRespName(name);
+  if (!state.responsables.includes(clean)) {
+    state.responsables.push(clean);
+  }
+  state.activeResp = clean;
+  ensureFoldersAndRecords();
+  persistState();
+  renderResponsablesPanel();
+  renderResultsTables();
+}
+
+function renameResponsible() {
+  const next = prompt("Cambiar nombre del responsable:", state.activeResp);
+  if (!next || !next.trim()) return;
+  const clean = normalizeRespName(next);
+  if (clean === state.activeResp) return;
+  applyRespNameChange(state.activeResp, clean);
+}
+
+function removeResponsible() {
+  if (state.responsables.length <= 1) {
+    alert("Debe permanecer al menos un responsable de turno.");
+    return;
+  }
+  if (!confirm(`¿Quitar a "${state.activeResp}" y sus registros?`)) return;
+  const target = state.activeResp;
+  state.responsables = state.responsables.filter(r => r !== target);
+  delete state.records[target];
+  if (state.design.respColors && state.design.respColors[target]) {
+    delete state.design.respColors[target];
+  }
+  state.activeResp = state.responsables[0];
+  persistState();
+  renderResponsablesPanel();
+  renderResultsTables();
+}
+
+function clearFilter() {
+  document.getElementById("filterInput").value = "";
+  renderResultsTables();
+}
+
+function batchMatchesSearch(b, topQ) {
+  if (!topQ) return true;
+  const fStr = String(b.fecha || "").toLowerCase();
+  const folderStr = String(b.folder || "").toLowerCase();
+  const yStr = String(b.anio || "").toLowerCase();
+  const pStr = String(b.pedido || "").toLowerCase();
+  return String(b.hr || "").toLowerCase().includes(topQ)
+    || pStr.includes(topQ)
+    || fStr.includes(topQ)
+    || yStr.includes(topQ)
+    || folderStr.includes(topQ)
+    || String(b.tipo || "").toLowerCase().includes(topQ);
+}
+
+function formatCondLabel(condStr) {
+  const clean = String(condStr || "P. SIN GOMA (G)").replace(" (G)", "").trim();
+  return clean || "P. SIN GOMA";
+}
+
+function renderResultsTables() {
+  ensureFoldersAndRecords();
+  const topQ = (document.getElementById("filterInput").value || "").trim().toLowerCase();
+  const data = state.records[state.activeResp] || { copa: [], ala: [] };
+  const activeMode = document.getElementById("copa_base_mode").value;
+  const activeAlaMode = document.getElementById("ala_base_mode").value;
+  const defaultFolder = state.folders.includes("Diciembre") ? "Diciembre" : state.folders[0];
+
+  ["copa", "ala"].forEach(sec => {
+    const hasSearch = Boolean(topQ);
+
+    const allBatches = sortBatchListChronologically(data[sec] || []);
+    const filteredAll = hasSearch
+      ? allBatches.filter(b => batchMatchesSearch(b, topQ))
+      : allBatches;
+
+    const totalSampAll = filteredAll.reduce((acc, b) => acc + b.samples.length, 0);
+    document.getElementById(`${sec}_counts_sub`).textContent = `${filteredAll.length} lotes · ${totalSampAll} muestras`;
+
+    const chosenMonth = state.openFolder[sec] || state.saveFolder[sec] || defaultFolder;
+    const activeYear = state.openYear[sec] || (state.years.includes("2026") ? "2026" : state.years[0]);
+
+    const barYearSel = document.getElementById(`${sec}_bar_year`);
+    if (barYearSel) {
+      barYearSel.innerHTML = state.years.map(yr =>
+        `<option value="${escXml(yr)}"${yr === activeYear ? " selected" : ""}>📅 ${escXml(yr)}</option>`
+      ).join("");
+    }
+
+    const barMonthSel = document.getElementById(`${sec}_bar_month`);
+    if (barMonthSel) {
+      barMonthSel.innerHTML = state.folders.map(f =>
+        `<option value="${escXml(f)}"${f === chosenMonth ? " selected" : ""}>📁 ${escXml(f)}</option>`
+      ).join("");
+    }
+
+    const monthYearBatches = filteredAll.filter(b =>
+      String(b.anio || "2026") === activeYear && (b.folder || defaultFolder) === chosenMonth
+    );
+
+    const uniqueDates = Array.from(new Set(monthYearBatches.map(b => String(b.fecha || "").trim()).filter(Boolean)));
+    const chosenDate = (state.selectedDate[sec] === "ALL" || uniqueDates.includes(state.selectedDate[sec]))
+      ? (state.selectedDate[sec] || "ALL")
+      : "ALL";
+    state.selectedDate[sec] = chosenDate;
+
+    const barDateSel = document.getElementById(`${sec}_bar_date`);
+    if (barDateSel) {
+      barDateSel.innerHTML =
+        `<option value="ALL"${chosenDate === "ALL" ? " selected" : ""}>🗓️ Todas las fechas</option>` +
+        uniqueDates.map(dt =>
+          `<option value="${escXml(dt)}"${dt === chosenDate ? " selected" : ""}>🗓️ ${escXml(dt)}</option>`
+        ).join("");
+    }
+
+    const visibleBatches = sortBatchListChronologically(
+      monthYearBatches.filter(b => chosenDate === "ALL" || String(b.fecha || "").trim() === chosenDate)
+    );
+    const visSamples = visibleBatches.reduce((sum, b) => sum + b.samples.length, 0);
+
+    const prodBtn = document.getElementById(`${sec}_prod_btn`);
+    const prodPanel = document.getElementById(`${sec}_prod_panel`);
+    const prodBadge = document.getElementById(`${sec}_prod_badge`);
+    const prodSummary = document.getElementById(`${sec}_prod_summary`);
+    const panelStatus = document.getElementById(`${sec}_panel_status`);
+
+    const isProdOpen = Boolean(state.prodOpen[sec] || hasSearch);
+    if (prodBtn) prodBtn.classList.toggle("open", isProdOpen);
+    if (prodPanel) prodPanel.classList.toggle("open", isProdOpen);
+    if (prodBadge) {
+      prodBadge.textContent = `${visibleBatches.length} lotes · ${visSamples}`;
+    }
+    if (prodSummary) {
+      const dateLbl = chosenDate === "ALL" ? "Todas" : chosenDate;
+      prodSummary.textContent = `Año: ${activeYear} · Mes: ${chosenMonth} · Fecha: ${dateLbl}`;
+    }
+    if (panelStatus) {
+      panelStatus.textContent = `Carpeta Producción — ${activeYear} / ${chosenMonth}${chosenDate !== "ALL" ? ` / ${chosenDate}` : ""}`;
+    }
+
+    const drawer = document.getElementById(`${sec}_folder_drawer`);
+    const tbody = document.getElementById(`${sec}_res_tbody`);
+
+    if (!isProdOpen) {
+      if (drawer) drawer.classList.remove("open");
+      return;
+    }
+
+    if (drawer) drawer.classList.add("open");
+    const titleEl = document.getElementById(`${sec}_open_folder_title`);
+    const labelSec = sec === "copa" ? "ABSORCIÓN COPA" : "ABSORCIÓN ALA";
+    if (titleEl) {
+      const dateSuffix = chosenDate === "ALL" ? "" : ` · Fecha ${chosenDate}`;
+      titleEl.textContent = `📂 ${labelSec} — ${activeYear} / ${chosenMonth}${dateSuffix}`;
+    }
+
+    if (!visibleBatches.length) {
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="15">No hay registros en ${escXml(activeYear)} / "${escXml(chosenMonth)}" de ${labelSec} para ${escXml(state.activeResp)}.</td></tr>`;
+      return;
+    }
+
+    const fechaCls = sec === "copa" ? "c-fecha-copa" : "c-fecha-ala";
+    let rowsHtml = "";
+    visibleBatches.forEach(batch => {
+      const bellObj = state.bells.find(b => b.code === batch.tipo);
+      const pVal = batch.pesoCamp || (bellObj ? bellObj.peso : "");
+      const ptVal = batch.partidas || (bellObj ? bellObj.part : "");
+      const yVal = batch.anio || "2026";
+      const pedVal = batch.pedido || "";
+      const isRep = Boolean(batch.reproceso);
+      const modeText = batch.baseMode || (sec === "copa" ? activeMode : activeAlaMode);
+      const condShort = formatCondLabel(modeText);
+
+      batch.samples.forEach((s, idx) => {
+        const isFirst = idx === 0;
+        const fechaCellHtml = isFirst
+          ? `<td class="${fechaCls}" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'fecha', ${idx}, event)">${escXml(batch.fecha)} <span style="font-size:9px;opacity:0.75;">(${escXml(yVal)})</span></td>`
+          : `<td class="${fechaCls}">${escXml(batch.fecha)} <span style="font-size:9px;opacity:0.75;">(${escXml(yVal)})</span></td>`;
+        const hrCellClass = isRep
+          ? "c-hr-reproceso"
+          : (isFirst ? "c-hr-on" : "c-hr-off");
+        const repBadge = isRep ? ` <span style="font-size:9px;">[REP]</span>` : "";
+        const rowClass = isRep ? ` class="c-reproceso-row"` : "";
+        rowsHtml += `
+          <tr${rowClass}>
+            <td>${s.num}</td>
+            ${fechaCellHtml}
+            <td class="${hrCellClass}" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'hr', ${idx}, event)">${escXml(batch.hr)}${repBadge}</td>
+            <td class="c-tipo" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'pedido', ${idx}, event)">${escXml(pedVal)}</td>
+            <td class="c-tipo" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'tipo', ${idx}, event)">${escXml(batch.tipo)}</td>
+            <td class="c-tipo" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'peso', ${idx}, event)">${escXml(pVal)}</td>
+            <td class="c-tipo" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'partidas', ${idx}, event)">${escXml(ptVal)}</td>
+            <td class="c-base" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'base', ${idx}, event)">${escXml(s.base)}</td>
+            <td class="c-cond" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'condicion', ${idx}, event)">${escXml(condShort)}</td>
+            <td class="c-grado" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'grado', ${idx}, event)">${escXml(batch.grado)}</td>
+            <td class="c-second" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'second', ${idx}, event)">${escXml(s.second)}</td>
+            <td class="c-estado" ondblclick="editBatchFieldProtected('${sec}', ${batch.id}, 'estado', ${idx}, event)">${escXml(s.estado)}</td>
+            <td class="c-abs">${escXml(s.absG)}</td>
+            <td class="c-pct">${s.pct.toFixed(2)}%</td>
+            <td>${isFirst ? `<button type="button" class="btn-red" style="padding:2px 6px;font-size:10px;" onclick="deleteBatch('${sec}', ${batch.id})">✕</button>` : ''}</td>
+          </tr>
+        `;
+      });
+    });
+    tbody.innerHTML = rowsHtml;
+  });
+}
+
+function openBellModal(sec) {
+  window._bellTargetSec = sec || "copa";
+  renderBellModalTable();
+  document.getElementById("bellModal").classList.add("open");
+}
+
+function renderBellModalTable() {
+  document.getElementById("bellModalBody").innerHTML = state.bells.map((b, i) => `
+    <tr>
+      <td><strong>${escXml(b.code)}</strong></td>
+      <td>${escXml(b.name)}</td>
+      <td>${escXml(b.peso)}</td>
+      <td>${escXml(b.part)}</td>
+      <td><button type="button" class="btn-red" style="padding:2px 6px;font-size:10px;" onclick="removeBell(${i})">✕</button></td>
+    </tr>
+  `).join("");
+}
+
+function addBellType() {
+  const code = document.getElementById("b_code").value.trim().toUpperCase();
+  const name = document.getElementById("b_name").value.trim();
+  const peso = parseFloat(document.getElementById("b_peso").value) || 180;
+  const part = parseInt(document.getElementById("b_part").value, 10) || 200;
+  if (!code || !name) {
+    alert("Ingresa código y nombre de campana.");
+    return;
+  }
+  const existing = state.bells.find(b => b.code === code);
+  if (existing) {
+    existing.name = name;
+    existing.peso = peso;
+    existing.part = part;
+  } else {
+    state.bells.push({ code, name, peso, part });
+  }
+  persistState();
+  populateBellSelects();
+  populateSpecSelects();
+  if (window._bellTargetSec) {
+    document.getElementById(`${window._bellTargetSec}_tipo`).value = code;
+    onBellChange(window._bellTargetSec);
+  }
+  renderBellModalTable();
+  document.getElementById("b_code").value = "";
+  document.getElementById("b_name").value = "";
+  document.getElementById("b_peso").value = "";
+  document.getElementById("b_part").value = "";
+}
+
+function removeBell(idx) {
+  if (state.bells.length <= 1) return;
+  state.bells.splice(idx, 1);
+  persistState();
+  populateBellSelects();
+  populateSpecSelects();
+  renderBellModalTable();
+}
+
+function openRecipeModal() {
+  document.getElementById("recipeModalBody").innerHTML = RECIPES.map(r => {
+    const adit = parseFloat(r.val) <= 1.9
+      ? "Dispergoma 0.004000 + Asuperle 0.030000"
+      : "Antiespumante SHT 0.002000";
+    return `<tr><td><strong>${r.lbl}</strong></td><td class="mono">${r.qty}</td><td>${adit}</td></tr>`;
+  }).join("");
+  document.getElementById("recipeModal").classList.add("open");
+}
+
+function closeModal(id) {
+  if (id === "designModal") {
+    applyDesignToDOM();
+  }
+  document.getElementById(id).classList.remove("open");
+}
+
+function decodeXmlEntities(str) {
+  return String(str ?? "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
+async function inflateDeflateRaw(compBytes) {
+  if (typeof DecompressionStream === "undefined") {
+    throw new Error("Este navegador no soporta descompresión ZIP; usa Respaldo (.JSON).");
+  }
+  for (const fmt of ["deflate-raw", "deflate"]) {
+    try {
+      const ds = new DecompressionStream(fmt);
+      const writer = ds.writable.getWriter();
+      writer.write(compBytes);
+      writer.close();
+      const ab = await new Response(ds.readable).arrayBuffer();
+      return new Uint8Array(ab);
+    } catch (_) {
+      // Intenta el siguiente formato
+    }
+  }
+  throw new Error("No se pudo descomprimir el archivo Excel; guarda como Respaldo (.JSON).");
+}
+
+async function extractZipEntries(uint8) {
+  const view = new DataView(uint8.buffer, uint8.byteOffset, uint8.byteLength);
+  const dec = new TextDecoder();
+  let eocdOffset = -1;
+  for (let i = uint8.length - 22; i >= Math.max(0, uint8.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) throw new Error("Archivo ZIP/XLSX no válido.");
+
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  let cdOffset = view.getUint32(eocdOffset + 16, true);
+  const files = {};
+
+  for (let idx = 0; idx < totalEntries; idx++) {
+    if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+    const method = view.getUint16(cdOffset + 10, true);
+    const compSize = view.getUint32(cdOffset + 20, true);
+    const nameLen = view.getUint16(cdOffset + 28, true);
+    const extraLen = view.getUint16(cdOffset + 30, true);
+    const commentLen = view.getUint16(cdOffset + 32, true);
+    const localHeaderOffset = view.getUint32(cdOffset + 42, true);
+
+    const name = dec.decode(uint8.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+    const lfhNameLen = view.getUint16(localHeaderOffset + 26, true);
+    const lfhExtraLen = view.getUint16(localHeaderOffset + 28, true);
+    const dataStart = localHeaderOffset + 30 + lfhNameLen + lfhExtraLen;
+    const compBytes = uint8.subarray(dataStart, dataStart + compSize);
+
+    if (method === 0) {
+      files[name] = dec.decode(compBytes);
+    } else if (method === 8) {
+      const rawBytes = await inflateDeflateRaw(compBytes);
+      files[name] = dec.decode(rawBytes);
+    }
+    cdOffset += 46 + nameLen + extraLen + commentLen;
+  }
+  return files;
+}
+
+function colRefToIndex(cellRef) {
+  const m = String(cellRef || "").match(/^([A-Z]+)/i);
+  if (!m) return 0;
+  const letters = m[1].toUpperCase();
+  let sum = 0;
+  for (let i = 0; i < letters.length; i++) {
+    sum = sum * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return sum - 1;
+}
+
+function parseSharedStrings(xmlText) {
+  if (!xmlText) return [];
+  const items = [];
+  const siRegex = /<si\b[^>]*>([\s\S]*?)<\/si>/gi;
+  let m;
+  while ((m = siRegex.exec(xmlText)) !== null) {
+    const tMatches = [...m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/gi)];
+    items.push(tMatches.map(t => decodeXmlEntities(t[1])).join(""));
+  }
+  return items;
+}
+
+function parseSheetGrid(sheetXml, sharedStrings) {
+  const grid = [];
+  const rowRegex = /<row\b[^>]*>([\s\S]*?)<\/row>/gi;
+  let rm;
+  while ((rm = rowRegex.exec(sheetXml)) !== null) {
+    const rowArr = [];
+    const cellRegex = /<c\b([^>]*)>([\s\S]*?)<\/c>/gi;
+    let cm;
+    let fallbackCol = 0;
+    while ((cm = cellRegex.exec(rm[1])) !== null) {
+      const attrs = cm[1];
+      const inner = cm[2];
+      const rMatch = attrs.match(/\br="([^"]+)"/i);
+      const colIdx = rMatch ? colRefToIndex(rMatch[1]) : fallbackCol;
+      fallbackCol = colIdx + 1;
+
+      const tMatch = attrs.match(/\bt="([^"]+)"/i);
+      const cType = tMatch ? tMatch[1] : "";
+
+      let val = "";
+      if (cType === "inlineStr") {
+        const isMatches = [...inner.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/gi)];
+        val = isMatches.map(x => decodeXmlEntities(x[1])).join("");
+      } else if (cType === "s") {
+        const vMatch = inner.match(/<v\b[^>]*>([\s\S]*?)<\/v>/i);
+        const sIdx = vMatch ? parseInt(vMatch[1], 10) : -1;
+        val = (sIdx >= 0 && sIdx < sharedStrings.length) ? sharedStrings[sIdx] : "";
+      } else {
+        const vMatch = inner.match(/<v\b[^>]*>([\s\S]*?)<\/v>/i);
+        if (vMatch) val = decodeXmlEntities(vMatch[1]);
+      }
+      rowArr[colIdx] = val;
+    }
+    grid.push(rowArr);
+  }
+  return grid;
+}
+
+function detectSliceColMap(sliceRows) {
+  const map = {
+    carpeta: 0,
+    anio: 1,
+    num: 2,
+    fecha: 3,
+    hr: 4,
+    pedido: -1,
+    tipo: 5,
+    peso: 6,
+    partidas: 7,
+    condicion: 8,
+    base: 9,
+    grado: 10,
+    second: 11,
+    estado: 12,
+    abs: 13,
+    pct: 14
+  };
+
+  for (let r = 0; r < Math.min(5, sliceRows.length); r++) {
+    const row = sliceRows[r] || [];
+    const joined = row.map(c => String(c || "").trim().toUpperCase());
+    const hasHeaderWords = joined.some(h =>
+      h.includes("FECHA") || h.includes("HR") || h.includes("PEDIDO") || h.includes("BASE") || h.includes("REF") || h.includes("ENGO") || h.includes("ABSORC")
+    );
+    if (!hasHeaderWords) continue;
+
+    let foundAny = false;
+    joined.forEach((h, idx) => {
+      if (!h) return;
+      if (h.includes("CARPETA") || h === "MES") { map.carpeta = idx; foundAny = true; }
+      else if (h === "AÑO" || h === "ANO" || h.includes("AÑO") || h.includes("ANO")) { map.anio = idx; foundAny = true; }
+      else if (h === "#" || h === "N" || h.includes("MUESTRA")) { map.num = idx; foundAny = true; }
+      else if (h.includes("FECHA")) { map.fecha = idx; foundAny = true; }
+      else if (h === "HR" || h.includes("RUTA")) { map.hr = idx; foundAny = true; }
+      else if (h.includes("PEDIDO")) { map.pedido = idx; foundAny = true; }
+      else if (h.includes("TIPO") || h.includes("CAMPANA")) { map.tipo = idx; foundAny = true; }
+      else if (h.includes("PESO")) { map.peso = idx; foundAny = true; }
+      else if (h.includes("PARTID")) { map.partidas = idx; foundAny = true; }
+      else if (h.includes("CONDIC")) { map.condicion = idx; foundAny = true; }
+      else if (h.includes("BASE") || h.includes("SIN GOMA") || h.includes("INICIAL")) { map.base = idx; foundAny = true; }
+      else if (h.includes("GRADO")) { map.grado = idx; foundAny = true; }
+      else if (h.includes("ENGO") || h.includes("REF") || h.includes("FINAL") || h.includes("SEGUND")) { map.second = idx; foundAny = true; }
+      else if (h.includes("ESTADO")) { map.estado = idx; foundAny = true; }
+      else if ((h.includes("ABSORC") || h === "ABS") && !h.includes("%")) { map.abs = idx; foundAny = true; }
+      else if (h.includes("%")) { map.pct = idx; foundAny = true; }
+    });
+    if (foundAny) return map;
+  }
+
+  return map;
+}
+
+function parseRowsToBatches(rowSlice, sec) {
+  const batches = [];
+  let currentBatch = null;
+  const defaultFolder = state.folders.includes("Diciembre") ? "Diciembre" : state.folders[0];
+  const m = detectSliceColMap(rowSlice);
+
+  rowSlice.forEach((slice, rowIdx) => {
+    const carpetaRaw = m.carpeta >= 0 ? String(slice[m.carpeta] ?? "").trim() : "";
+    const anioRaw = m.anio >= 0 ? String(slice[m.anio] ?? "").trim() : "";
+    const numRaw = parseInt(slice[m.num], 10);
+    const fechaRaw = String(slice[m.fecha] ?? "").trim();
+    const hrRaw = String(slice[m.hr] ?? "").trim();
+    const pedidoRaw = m.pedido >= 0 ? String(slice[m.pedido] ?? "").trim() : "";
+    const tipoRaw = String(slice[m.tipo] ?? "").trim().toUpperCase();
+    const pesoRaw = parseDecimal(slice[m.peso]);
+    const partidasRaw = parseInt(slice[m.partidas], 10) || 0;
+    const condicionRaw = String(slice[m.condicion] ?? "").trim();
+    const base = parseDecimal(slice[m.base]);
+    const gradoRaw = String(slice[m.grado] ?? "").replace(",", ".").trim();
+    const second = parseDecimal(slice[m.second]);
+    const estadoRaw = String(slice[m.estado] ?? "").trim();
+    const absRaw = parseDecimal(slice[m.abs]);
+    const pctNum = parseDecimal(slice[m.pct]);
+
+    if (isNaN(base) || isNaN(second) || base <= 0) return;
+
+    const absG = !isNaN(absRaw) ? absRaw : Math.round((base - second) * 10) / 10;
+    const pct = !isNaN(pctNum) ? pctNum : ((second - base) / base) * 100;
+    const sampleNum = (!isNaN(numRaw) && numRaw > 0) ? numRaw : (currentBatch ? currentBatch.samples.length + 1 : 1);
+    const sample = {
+      num: sampleNum,
+      base,
+      second,
+      absG,
+      pct,
+      estado: estadoRaw || (currentBatch ? currentBatch.estado : "H") || "H"
+    };
+
+    const effectiveHr = hrRaw || (currentBatch ? currentBatch.hr : "SIN_HR");
+    const effectivePedido = pedidoRaw || (currentBatch ? currentBatch.pedido : "") || "";
+    const effectiveFecha = fechaRaw || (currentBatch ? currentBatch.fecha : todayDdMmm());
+    const effectiveTipo = tipoRaw || (currentBatch ? currentBatch.tipo : (sec === "copa" ? "AL" : "TO"));
+    const effectiveAnio = /^\d{4}$/.test(anioRaw) ? anioRaw : (currentBatch ? currentBatch.anio : "2026");
+    const infMonth = inferMonthFromFecha(effectiveFecha);
+    const effectiveCarpeta = infMonth
+      || (carpetaRaw && !/^\d+$/.test(carpetaRaw) ? carpetaRaw : (currentBatch ? currentBatch.folder : defaultFolder));
+
+    const explicitlyStartsNewBatch =
+      !currentBatch
+      || (hrRaw && currentBatch.hr && currentBatch.hr !== "SIN_HR" && hrRaw !== currentBatch.hr)
+      || (fechaRaw && currentBatch.fecha && fechaRaw !== currentBatch.fecha)
+      || (tipoRaw && currentBatch.tipo && tipoRaw !== currentBatch.tipo)
+      || (currentBatch.samples.length >= 4 && sampleNum === 1);
+
+    if (explicitlyStartsNewBatch) {
+      currentBatch = {
+        id: Date.now() + Math.random() + rowIdx,
+        sec,
+        folder: effectiveCarpeta,
+        anio: effectiveAnio,
+        fecha: effectiveFecha,
+        hr: effectiveHr,
+        pedido: effectivePedido,
+        reproceso: false,
+        tipo: effectiveTipo,
+        pesoCamp: !isNaN(pesoRaw) ? pesoRaw : 0,
+        partidas: partidasRaw,
+        grado: gradoRaw || (sec === "copa" ? "3.6" : "0.8"),
+        estado: sample.estado,
+        baseMode: condicionRaw || "P. SIN GOMA (G)",
+        samples: [sample]
+      };
+      batches.push(currentBatch);
+    } else {
+      if (!currentBatch.pedido && effectivePedido) currentBatch.pedido = effectivePedido;
+      if (!currentBatch.pesoCamp && !isNaN(pesoRaw) && pesoRaw > 0) currentBatch.pesoCamp = pesoRaw;
+      if (!currentBatch.partidas && partidasRaw) currentBatch.partidas = partidasRaw;
+      if (!currentBatch.grado && gradoRaw) currentBatch.grado = gradoRaw;
+      if (!currentBatch.tipo && tipoRaw) currentBatch.tipo = tipoRaw;
+      if (!currentBatch.fecha && fechaRaw) currentBatch.fecha = fechaRaw;
+      currentBatch.samples.push(sample);
+    }
+  });
+
+  return deduplicateBatchList(batches, sec);
+}
+
+function normalizeImportedBatchSamples(rawSamples, fallbackEstado = "H") {
+  if (!Array.isArray(rawSamples)) return [];
+  return rawSamples
+    .map((s, idx) => {
+      if (!s || typeof s !== "object") return null;
+      const base = parseDecimal(s.base ?? s.pBase ?? s.pesoBase ?? s.sinGoma ?? s.inicial);
+      const second = parseDecimal(s.second ?? s.pSecond ?? s.pEngo ?? s.pRef ?? s.pesoFinal ?? s.final);
+      if (isNaN(base) || isNaN(second) || base <= 0) return null;
+      const absRaw = parseDecimal(s.absG ?? s.abs ?? s.absorcion);
+      const pctRaw = parseDecimal(s.pct ?? s.pctAbs ?? s.porcentaje);
+      return {
+        num: Number(s.num) > 0 ? Number(s.num) : idx + 1,
+        base,
+        second,
+        absG: !isNaN(absRaw) ? absRaw : Math.round((base - second) * 10) / 10,
+        pct: !isNaN(pctRaw) ? pctRaw : ((second - base) / base) * 100,
+        estado: s.estado || fallbackEstado || "H"
+      };
+    })
+    .filter(Boolean);
+}
+
+function focusImportedRecordsView() {
+  const orderedResps = [state.activeResp, ...state.responsables.filter(r => r !== state.activeResp)];
+  for (const r of orderedResps) {
+    const rec = state.records[r];
+    if (!rec) continue;
+    for (const sec of ["copa", "ala"]) {
+      const list = rec[sec] || [];
+      if (list.length > 0) {
+        const lastB = list[list.length - 1];
+        state.activeResp = r;
+        if (lastB.anio && /^\d{4}$/.test(String(lastB.anio))) {
+          const yr = String(lastB.anio);
+          if (!state.years.includes(yr)) {
+            state.years.push(yr);
+            state.years.sort();
+          }
+          state.openYear[sec] = yr;
+        }
+        const fld = inferMonthFromFecha(lastB.fecha) || lastB.folder;
+        if (fld && !/^\d+$/.test(String(fld))) {
+          if (!state.folders.includes(fld)) {
+            state.folders.push(fld);
+          }
+          state.saveFolder[sec] = fld;
+          state.openFolder[sec] = fld;
+          state.selectedDate[sec] = "ALL";
+          state.prodOpen[sec] = true;
+        }
+        return;
+      }
+    }
+  }
+}
+
+async function restoreFromExcelFile(file) {
+  const ab = await file.arrayBuffer();
+  const entries = await extractZipEntries(new Uint8Array(ab));
+  const sharedStrings = parseSharedStrings(entries["xl/sharedStrings.xml"] || "");
+
+  let sheetNames = [];
+  const wbXml = entries["xl/workbook.xml"] || "";
+  const sheetTags = [...wbXml.matchAll(/<sheet\b[^>]*name="([^"]+)"[^>]*>/gi)];
+  sheetNames = sheetTags.map((m, i) => ({
+    name: decodeXmlEntities(m[1]),
+    path: `xl/worksheets/sheet${i + 1}.xml`
+  }));
+
+  if (!sheetNames.length) {
+    sheetNames = Object.keys(entries)
+      .filter(k => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k))
+      .sort()
+      .map((p, i) => ({ name: state.responsables[i] || `Turno ${i + 1}`, path: p }));
+  }
+
+  let anyImported = false;
+  let focusResp = null;
+
+  sheetNames.forEach((sh, idx) => {
+    const sXml = entries[sh.path];
+    if (!sXml) return;
+    const grid = parseSheetGrid(sXml, sharedStrings);
+    let dataRows = grid;
+    let alaStartCol = 20;
+    let hasDualSections = false;
+
+    for (let r = 0; r < Math.min(4, grid.length); r++) {
+      const rowCells = grid[r] || [];
+      const foundAlaIdx = rowCells.findIndex((cell, cIdx) => cIdx > 0 && String(cell || "").toUpperCase().includes("ALA"));
+      if (foundAlaIdx > 0) {
+        alaStartCol = foundAlaIdx;
+        hasDualSections = true;
+        dataRows = grid.slice(r + 2);
+        break;
+      }
+      if (r === 0 && String(rowCells[0] || "").toUpperCase().startsWith("RESPONSABLE:")) {
+        dataRows = grid.slice(1);
+      }
+    }
+
+    const copaSliceRows = [];
+    const alaSliceRows = [];
+
+    if (hasDualSections) {
+      dataRows.forEach(r => {
+        if (!Array.isArray(r) || !r.length) return;
+        const cPart = r.slice(0, alaStartCol);
+        const aPart = r.slice(alaStartCol + 1, alaStartCol + 22);
+        if (cPart.some(v => v !== undefined && String(v).trim() !== "")) copaSliceRows.push(cPart);
+        if (aPart.some(v => v !== undefined && String(v).trim() !== "")) alaSliceRows.push(aPart);
+      });
+    } else {
+      const sheetUpper = String(sh.name || "").toUpperCase();
+      const targetSec = sheetUpper.includes("COPA") ? "copa" : "ala";
+      dataRows.forEach(r => {
+        if (!Array.isArray(r) || !r.length) return;
+        if (r.some(v => v !== undefined && String(v).trim() !== "")) {
+          if (targetSec === "copa") copaSliceRows.push(r);
+          else alaSliceRows.push(r);
+        }
+      });
+    }
+
+    const copaBatches = parseRowsToBatches(copaSliceRows, "copa");
+    const alaBatches = parseRowsToBatches(alaSliceRows, "ala");
+    if (!copaBatches.length && !alaBatches.length) return;
+
+    anyImported = true;
+    const normalizedSheetName = normalizeRespName(sh.name);
+    const respMatch = state.responsables.find(r => r.toLowerCase() === normalizedSheetName.toLowerCase())
+      || (normalizedSheetName.toLowerCase().startsWith("responsable") ? state.activeResp : normalizedSheetName)
+      || state.responsables[idx]
+      || state.activeResp;
+
+    if (!state.responsables.includes(respMatch)) {
+      state.responsables.push(respMatch);
+    }
+
+    state.records[respMatch] = {
+      copa: deduplicateBatchList(copaBatches, "copa"),
+      ala: deduplicateBatchList(alaBatches, "ala")
+    };
+
+    if (copaBatches.length > 0 || alaBatches.length > 0) {
+      focusResp = respMatch;
+    }
+  });
+
+  if (!anyImported) {
+    throw new Error("El archivo Excel no contiene filas válidas de Copa o Ala.");
+  }
+
+  if (focusResp) {
+    state.activeResp = focusResp;
+    ["copa", "ala"].forEach(sec => {
+      const list = (state.records[focusResp] && state.records[focusResp][sec]) || [];
+      if (list.length > 0) {
+        const lastB = list[list.length - 1];
+        if (lastB.anio && /^\d{4}$/.test(String(lastB.anio))) state.openYear[sec] = String(lastB.anio);
+        const fld = inferMonthFromFecha(lastB.fecha) || lastB.folder;
+        if (fld && !/^\d+$/.test(String(fld))) {
+          state.saveFolder[sec] = fld;
+          state.openFolder[sec] = fld;
+          state.selectedDate[sec] = "ALL";
+          state.prodOpen[sec] = true;
+        }
+      }
+    });
+  }
+}
+
+function applyParsedJsonBackup(parsed) {
+  const rootObj =
+    (parsed && parsed.state_json && typeof parsed.state_json === "object" && parsed.state_json) ||
+    (parsed && parsed.data && typeof parsed.data === "object" && parsed.data) ||
+    (parsed && parsed.backup && typeof parsed.backup === "object" && parsed.backup) ||
+    parsed;
+
+  if (!rootObj || typeof rootObj !== "object") {
+    throw new Error("Estructura JSON vacía.");
+  }
+
+  const rawRecords =
+    (rootObj.records && typeof rootObj.records === "object" && rootObj.records) ||
+    (rootObj.turnos && typeof rootObj.turnos === "object" && rootObj.turnos) ||
+    null;
+
+  if (!rawRecords) {
+    throw new Error("El JSON no contiene registros de responsables.");
+  }
+
+  let respList = Array.isArray(rootObj.responsables) && rootObj.responsables.length
+    ? rootObj.responsables
+    : Object.keys(rawRecords);
+
+  state.responsables = respList.map(r => normalizeRespName(r)).filter(Boolean);
+  if (!state.responsables.length) state.responsables = [...DEFAULT_TURN_RESPONSABLES];
+
+  const normActive = normalizeRespName(rootObj.activeResp);
+  state.activeResp = (normActive && state.responsables.includes(normActive))
+    ? normActive
+    : state.responsables[0];
+
+  if (Array.isArray(rootObj.bells) && rootObj.bells.length) state.bells = rootObj.bells;
+  if (Array.isArray(rootObj.years) && rootObj.years.length) state.years = rootObj.years.map(String);
+  if (Array.isArray(rootObj.folders) && rootObj.folders.length) {
+    state.folders = [...rootObj.folders];
+  }
+  if (rootObj.prodOpen && typeof rootObj.prodOpen === "object") {
+    state.prodOpen = { copa: true, ala: true };
+  }
+  if (rootObj.openYear && typeof rootObj.openYear === "object") {
+    state.openYear = {
+      copa: String(rootObj.openYear.copa || "2026"),
+      ala: String(rootObj.openYear.ala || "2026")
+    };
+  }
+  if (rootObj.saveFolder && typeof rootObj.saveFolder === "object") {
+    state.saveFolder = {
+      copa: rootObj.saveFolder.copa || "Diciembre",
+      ala: rootObj.saveFolder.ala || "Diciembre"
+    };
+  }
+  if (rootObj.openFolder && typeof rootObj.openFolder === "object") {
+    state.openFolder = {
+      copa: rootObj.openFolder.copa || "Diciembre",
+      ala: rootObj.openFolder.ala || "Diciembre"
+    };
+  }
+  if (rootObj.design && typeof rootObj.design === "object") {
+    state.design = {
+      bg: normalizeHex(rootObj.design.bg, DEFAULT_DESIGN.bg),
+      card: normalizeHex(rootObj.design.card, DEFAULT_DESIGN.card),
+      text: normalizeHex(rootObj.design.text, DEFAULT_DESIGN.text),
+      btnBg: normalizeHex(rootObj.design.btnBg, DEFAULT_DESIGN.btnBg),
+      btnText: normalizeHex(rootObj.design.btnText, DEFAULT_DESIGN.btnText),
+      font: rootObj.design.font || DEFAULT_DESIGN.font,
+      respColors: (rootObj.design.respColors && typeof rootObj.design.respColors === "object") ? { ...rootObj.design.respColors } : {}
+    };
+  }
+  if (rootObj.security && typeof rootObj.security === "object") {
+    state.security = {
+      password: typeof rootObj.security.password === "string" ? rootObj.security.password.trim() : "",
+      locked: {
+        bells: Boolean(rootObj.security.locked && rootObj.security.locked.bells),
+        recipes: Boolean(rootObj.security.locked && rootObj.security.locked.recipes),
+        restore: Boolean(rootObj.security.locked && rootObj.security.locked.restore),
+        design: Boolean(rootObj.security.locked && rootObj.security.locked.design)
+      }
+    };
+  }
+
+  const normalizedRecords = {};
+  Object.keys(rawRecords).forEach(k => {
+    const cleanResp = normalizeRespName(k);
+    if (!cleanResp) return;
+    if (!state.responsables.includes(cleanResp)) state.responsables.push(cleanResp);
+    const val = rawRecords[k] || {};
+    const copaArr = Array.isArray(val.copa) ? val.copa : (Array.isArray(val.COPA) ? val.COPA : []);
+    const alaArr = Array.isArray(val.ala) ? val.ala : (Array.isArray(val.ALA) ? val.ALA : []);
+
+    const mapBatch = (b, sec) => {
+      if (!b || typeof b !== "object") return null;
+      if (b.sec && String(b.sec).toLowerCase() !== sec) return null;
+      const samples = normalizeImportedBatchSamples(b.samples || b.muestras || b.items, b.estado);
+      if (!samples.length) return null;
+      const fechaStr = String(b.fecha || todayDdMmm());
+      const infMonth = inferMonthFromFecha(fechaStr);
+      const rawFld = String(b.folder || "").trim();
+      const fld = infMonth || (rawFld && !/^\d+$/.test(rawFld) ? rawFld : "Diciembre");
+      return {
+        ...b,
+        sec,
+        id: b.id ?? (Date.now() + Math.random()),
+        folder: fld,
+        anio: /^\d{4}$/.test(String(b.anio || b.year || "").trim()) ? String(b.anio || b.year).trim() : "2026",
+        fecha: fechaStr,
+        hr: String(b.hr || "SIN_HR"),
+        pedido: String(b.pedido || "").trim(),
+        reproceso: Boolean(b.reproceso),
+        tipo: String(b.tipo || (sec === "copa" ? "AL" : "TO")).toUpperCase(),
+        pesoCamp: safeNum(b.pesoCamp ?? b.peso, 0),
+        partidas: safeNum(b.partidas ?? b.part, 0),
+        grado: String(b.grado ?? (sec === "copa" ? "3.6" : "0.8")),
+        estado: String(b.estado || samples[0].estado || "H"),
+        baseMode: String(b.baseMode || b.condicion || "P. SIN GOMA (G)"),
+        samples
+      };
+    };
+
+    const existing = normalizedRecords[cleanResp] || { copa: [], ala: [] };
+    normalizedRecords[cleanResp] = {
+      copa: deduplicateBatchList([...existing.copa, ...copaArr.map(b => mapBatch(b, "copa")).filter(Boolean)], "copa"),
+      ala: deduplicateBatchList([...existing.ala, ...alaArr.map(b => mapBatch(b, "ala")).filter(Boolean)], "ala")
+    };
+  });
+
+  state.records = normalizedRecords;
+  applyRespNameMigration();
+  focusImportedRecordsView();
+}
+
+async function restoreBackup(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const fileName = String(file.name || "").toLowerCase();
+
+  try {
+    if (fileName.endsWith(".xlsx")) {
+      await restoreFromExcelFile(file);
+      focusImportedRecordsView();
+      ensureFoldersAndRecords();
+      persistState();
+      applyDesignToDOM();
+      populateBellSelects();
+      populateSpecSelects();
+      renderResponsablesPanel();
+      renderResultsTables();
+      alert("Datos restaurados desde el archivo Excel (.XLSX) correctamente.");
+    } else {
+      const text = await file.text();
+      const cleaned = text.replace(/^\uFEFF/, "").trim();
+      const parsed = JSON.parse(cleaned);
+      applyParsedJsonBackup(parsed);
+      ensureFoldersAndRecords();
+      persistState();
+      applyDesignToDOM();
+      populateBellSelects();
+      populateSpecSelects();
+      renderResponsablesPanel();
+      renderResultsTables();
+      alert("Respaldo (.JSON) restaurado y sincronizado correctamente.");
+    }
+  } catch (err) {
+    console.error("Error al restaurar:", err);
+    alert(err && err.message ? err.message : "No se pudo restaurar el archivo seleccionado.");
+  } finally {
+    e.target.value = "";
+  }
+}
+
+function escXml(s) {
+  return String(s ?? "")
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, "")
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;");
+}
+
+function safeSheet(name) {
+  return String(name || "Hoja").replace(/[\/?*\[\]:]/g, " ").trim().slice(0, 31) || "Turno";
+}
+
+function flattenSectionRows(batches, sec) {
+  const out = [];
+  const defaultFolder = state.folders && state.folders.length ? state.folders[0] : "Diciembre";
+  const strictBatches = deduplicateBatchList(batches || [], sec);
+  strictBatches.forEach(b => {
+    const bellObj = state.bells.find(x => x.code === b.tipo);
+    const pVal = safeNum(b.pesoCamp || (bellObj ? bellObj.peso : 0), 0);
+    const ptVal = safeNum(b.partidas || (bellObj ? bellObj.part : 0), 0);
+    (b.samples || []).forEach((s) => {
+      const baseNum = safeNum(s.base, 0);
+      const secNum = safeNum(s.second, 0);
+      const absG = safeNum(s.absG, Math.round((baseNum - secNum) * 10) / 10);
+      const pctNum = safeNum(s.pct, baseNum > 0 ? ((secNum - baseNum) / baseNum) * 100 : 0);
+      const humInicialG = Math.round((baseNum - pVal) * 10) / 10;
+      const humPct = pVal > 0 ? (((baseNum - pVal) / pVal) * 100).toFixed(2) + "%" : "0.00%";
+      const difHumRelG = Math.round((humInicialG - pVal) * 10) / 10;
+      const pctHumRel = pVal > 0 ? (((humInicialG - pVal) / pVal) * 100).toFixed(2) + "%" : "0.00%";
+      out.push({
+        carpeta: b.folder || defaultFolder,
+        anio: String(b.anio || "2026"),
+        num: safeNum(s.num, 1),
+        fecha: String(b.fecha || ""),
+        hr: String(b.hr || ""),
+        pedido: String(b.pedido || ""),
+        tipo: String(b.tipo || ""),
+        peso: pVal,
+        partidas: ptVal,
+        condicion: String(b.baseMode || "P. SIN GOMA (G)"),
+        base: baseNum,
+        grado: String(b.grado || ""),
+        second: secNum,
+        estado: String(b.estado || s.estado || "H"),
+        absG,
+        pctStr: pctNum.toFixed(2) + "%",
+        humInicialG,
+        humPct,
+        difHumRelG,
+        pctHumRel,
+        sec
+      });
+    });
+  });
+  return out;
+}
+
+const CRC32_TABLE = (() => {
+  const tbl = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    tbl[i] = c >>> 0;
+  }
+  return tbl;
+})();
+
+function crc32Bytes(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildStoredZip(entries) {
+  const enc = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  entries.forEach(ent => {
+    const nameBytes = enc.encode(ent.name);
+    const dataBytes = typeof ent.content === "string" ? enc.encode(ent.content) : ent.content;
+    const crc = crc32Bytes(dataBytes);
+    const sz = dataBytes.length;
+
+    const lfh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lfh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, sz, true);
+    lv.setUint32(22, sz, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    lfh.set(nameBytes, 30);
+
+    localParts.push(lfh, dataBytes);
+
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, sz, true);
+    cv.setUint32(24, sz, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cd.set(nameBytes, 46);
+
+    centralParts.push(cd);
+    offset += lfh.length + dataBytes.length;
+  });
+
+  const centralSize = centralParts.reduce((s, a) => s + a.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  return new Blob([...localParts, ...centralParts, eocd], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  });
+}
+
+function colLetter(idx0) {
+  let n = idx0 + 1;
+  let s = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function xlsxCell(ref, val, styleIdx = 0, isNum = false) {
+  if (val === "" || val === null || val === undefined) {
+    return `<c r="${ref}" s="${styleIdx}"/>`;
+  }
+  if (isNum && typeof val === "number" && Number.isFinite(val)) {
+    return `<c r="${ref}" s="${styleIdx}"><v>${val}</v></c>`;
+  }
+  return `<c r="${ref}" s="${styleIdx}" t="inlineStr"><is><t>${escXml(String(val))}</t></is></c>`;
+}
+
+function buildSectionCellsXlsx(item, startColIdx, rowNum, isCopa) {
+  const cols = item
+    ? [
+        [item.carpeta, 1, false],
+        [item.anio, 1, false],
+        [item.num, 1, true],
+        [item.fecha, 1, false],
+        [item.hr, isCopa ? 2 : 3, false],
+        [item.pedido, 1, false],
+        [item.tipo, 4, false],
+        [item.peso, 4, true],
+        [item.partidas, 4, true],
+        [item.condicion, 1, false],
+        [item.base, 1, true],
+        [item.grado, 1, false],
+        [item.second, 1, true],
+        [item.estado, 1, false],
+        [item.absG, 5, true],
+        [item.pctStr, 6, false],
+        [item.humInicialG, 7, true],
+        [item.humPct, 7, false],
+        [item.difHumRelG, 1, true],
+        [item.pctHumRel, 7, false]
+      ]
+    : Array.from({ length: 20 }, () => ["", 1, false]);
+
+  return cols.map(([v, st, isN], i) => xlsxCell(`${colLetter(startColIdx + i)}${rowNum}`, v, st, isN)).join("");
+}
+
+function exportExcelWorkbook() {
+  applyRespNameMigration();
+  ensureFoldersAndRecords();
+  persistState();
+  const modeEl = document.getElementById("excelHeaderMode");
+  const dataOnly = modeEl && modeEl.value === "data_only";
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="7">
+    <font><sz val="10"/><name val="Calibri"/><color rgb="FF0F172A"/></font>
+    <font><sz val="13"/><b/><name val="Calibri"/><color rgb="FF0F172A"/></font>
+    <font><sz val="12"/><b/><name val="Calibri"/><color rgb="FF14532D"/></font>
+    <font><sz val="12"/><b/><name val="Calibri"/><color rgb="FF7C2D12"/></font>
+    <font><sz val="11"/><b/><name val="Calibri"/><color rgb="FFFFFFFF"/></font>
+    <font><sz val="10"/><b/><name val="Calibri"/><color rgb="FF0F172A"/></font>
+    <font><sz val="10"/><b/><name val="Calibri"/><color rgb="FFB91C1C"/></font>
+  </fonts>
+  <fills count="10">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF0F172A"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFBBF7D0"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFED7AA"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1D4ED8"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFA9D08E"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFDBEAFE"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFEDE9FE"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FF0F172A"/></left>
+      <right style="thin"><color rgb="FF0F172A"/></right>
+      <top style="thin"><color rgb="FF0F172A"/></top>
+      <bottom style="thin"><color rgb="FF0F172A"/></bottom>
+      <diagonal/>
+    </border>
+  </borders>
+  <cellStyleXfs count="1">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+  </cellStyleXfs>
+  <cellXfs count="9">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="6" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="9" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="left" vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>`;
+
+  const colNames = [
+    "CARPETA","AÑO","#","FECHA","HR","PEDIDO","TIPO","PESO CAMPANA","PARTIDAS",
+    "CONDICION BASE","P. BASE","GRADO","P. ENGO / REF","ESTADO",
+    "ABSORCION","% ABS","HUM. / DIF. INICIAL (G)","% HUMEDAD","DIF. HUMEDAD (G)","% HUM. RELATIVA"
+  ];
+
+  const colWidths = [14, 9, 6, 11, 10, 12, 9, 15, 11, 18, 11, 9, 15, 10, 13, 10, 21, 12, 18, 16];
+  let colsXml = "<cols>";
+  for (let c = 0; c < 41; c++) {
+    const w = c === 20 ? 4 : colWidths[c % 20] || 12;
+    colsXml += `<col min="${c + 1}" max="${c + 1}" width="${w}" customWidth="1"/>`;
+  }
+  colsXml += "</cols>";
+
+  const usedNames = new Set();
+  const sheetDefs = state.responsables.map((resp, idx) => {
+    let baseName = safeSheet(resp);
+    if (usedNames.has(baseName)) baseName = safeSheet(`${baseName} ${idx + 1}`);
+    usedNames.add(baseName);
+
+    const rec = state.records[resp] || { copa: [], ala: [] };
+    const copaRows = flattenSectionRows(rec.copa, "copa");
+    const alaRows = flattenSectionRows(rec.ala, "ala");
+    const maxLen = Math.max(copaRows.length, alaRows.length);
+
+    const xmlRows = [];
+    let rNum = 1;
+
+    if (!dataOnly) {
+      xmlRows.push(`<row r="${rNum}" ht="26" customHeight="1">${xlsxCell(`A${rNum}`, `RESPONSABLE: ${resp}`, 8, false)}</row>`);
+      rNum++;
+      xmlRows.push(`<row r="${rNum}" ht="24" customHeight="1">${xlsxCell(`A${rNum}`, "ABSORCION COPA", 2, false)}${xlsxCell(`U${rNum}`, "", 0, false)}${xlsxCell(`V${rNum}`, "ABSORCION ALA", 3, false)}</row>`);
+      rNum++;
+
+      let hdrCells = "";
+      colNames.forEach((cn, i) => {
+        hdrCells += xlsxCell(`${colLetter(i)}${rNum}`, cn, 4, false);
+      });
+      hdrCells += xlsxCell(`${colLetter(20)}${rNum}`, "", 0, false);
+      colNames.forEach((cn, i) => {
+        hdrCells += xlsxCell(`${colLetter(21 + i)}${rNum}`, cn, 4, false);
+      });
+      xmlRows.push(`<row r="${rNum}" ht="28" customHeight="1">${hdrCells}</row>`);
+      rNum++;
+    }
+
+    for (let i = 0; i < maxLen; i++) {
+      const cItem = copaRows[i] || null;
+      const aItem = alaRows[i] || null;
+      const rowCells =
+        buildSectionCellsXlsx(cItem, 0, rNum, true) +
+        xlsxCell(`${colLetter(20)}${rNum}`, "", 0, false) +
+        buildSectionCellsXlsx(aItem, 21, rNum, false);
+      xmlRows.push(`<row r="${rNum}" ht="20" customHeight="1">${rowCells}</row>`);
+      rNum++;
+    }
+
+    const lastRow = Math.max(1, rNum - 1);
+    const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <dimension ref="A1:AO${lastRow}"/>
+  <sheetViews>
+    <sheetView tabSelected="${idx === 0 ? "1" : "0"}" workbookViewId="0"/>
+  </sheetViews>
+  <sheetFormatPr defaultRowHeight="20"/>
+  ${colsXml}
+  <sheetData>${xmlRows.join("")}</sheetData>
+</worksheet>`;
+
+    return { name: baseName, sheetId: idx + 1, path: `xl/worksheets/sheet${idx + 1}.xml`, xml: sheetXml };
+  });
+
+  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+  ${sheetDefs.map(s => `<Override PartName="/${s.path}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}
+</Types>`;
+
+  const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+  const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <bookViews>
+    <workbookView activeTab="0"/>
+  </bookViews>
+  <sheets>
+    ${sheetDefs.map(s => `<sheet name="${escXml(s.name)}" sheetId="${s.sheetId}" r:id="rId${s.sheetId}"/>`).join("")}
+  </sheets>
+  <calcPr calcId="0"/>
+</workbook>`;
+
+  const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  ${sheetDefs.map(s => `<Relationship Id="rId${s.sheetId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="/${s.path}"/>`).join("")}
+  <Relationship Id="rId999" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="/xl/styles.xml"/>
+</Relationships>`;
+
+  const zipEntries = [
+    { name: "[Content_Types].xml", content: contentTypesXml },
+    { name: "_rels/.rels", content: rootRelsXml },
+    { name: "xl/workbook.xml", content: workbookXml },
+    { name: "xl/_rels/workbook.xml.rels", content: wbRelsXml },
+    { name: "xl/styles.xml", content: stylesXml },
+    ...sheetDefs.map(s => ({ name: s.path, content: s.xml }))
+  ];
+
+  const blob = buildStoredZip(zipEntries);
+  const suffix = dataOnly ? "_SOLO_DATOS" : "";
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Absorcion_Turnos_${new Date().toISOString().split("T")[0]}${suffix}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+window.addEventListener("DOMContentLoaded", initSimulador);
+</script>
+</body>
+</html>
